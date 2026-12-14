@@ -61,17 +61,17 @@ Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manua
 1. **Install USB Drivers**: [RK DriverAssistant](https://files.luckfox.com/wiki/Omni3576/TOOLS/DriverAssitant_v5.13.zip)
 2. **Download Programming Tool**:
    - Windows: [SocToolKit](https://files.luckfox.com/wiki/Luckfox-Pico/Software/SocToolKit_v1.98_20240705_01_win.zip)
-   - Linux: [upgrade_tool](/assets/files/upgrade_tool_v2.17-bfd48dcdba9fd8013872ca2abff19a8d.zip)
+   - Linux: [upgrade_tool](https://wiki.luckfox.com/assets/files/upgrade_tool_v2.17-bfd48dcdba9fd8013872ca2abff19a8d.zip)
 
 ### Windows Flashing to SPI NAND Flash
 
 1. **Install USB Drivers**
 
-   <img width="400" alt="Driver Installation" src="https://wiki.luckfox.com/img/RV1106/Luckfox-Pico-RKDriver.png">
+   <img width="400" alt="Driver Installation" src="docs/images/rk-driver-assistant.png">
 
 2. **Open SocToolKit as Administrator**
 
-   <img width="400" alt="SocToolKit Interface" src="https://wiki.luckfox.com/img/RV1106/Flash/SocToolKit-RV1106.png">
+   <img width="400" alt="SocToolKit Interface" src="docs/images/soctoolkit-rv1106.png">
 
 3. **Connect Device in Mask ROM Mode**
    Hold BOOT button while connecting to PC
@@ -79,7 +79,7 @@ Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manua
 4. **Select Firmware and Flash**
    Browse to `buildroot/output/images/boot.img` and click Download
 
-   <img width="400" alt="Flashing Process" src="https://wiki.luckfox.com/img/RV1106/Flash/Pico-Pi-W-download.png">
+   <img width="400" alt="Flashing Process" src="docs/images/soctoolkit-download.png">
 
 ### Linux Flashing to SPI NAND Flash
 
@@ -88,14 +88,14 @@ Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manua
    lsusb
    ```
 
-   <img width="400" alt="Linux USB Detection" src="https://wiki.luckfox.com/img/RV1106/Flash/Linux-lsusb.png">
+   <img width="400" alt="Linux USB Detection" src="docs/images/linux-lsusb.png">
 
 2. **Flash Firmware**
    ```bash
    sudo upgrade_tool uf buildroot/output/images/boot.img
    ```
 
-   <img width="400" alt="Linux Flashing" src="https://wiki.luckfox.com/img/RV1106/KVM/upgrade.png">
+   <img width="400" alt="Linux Flashing" src="docs/images/linux-upgrade.png">
 
 ### Notes
 - The PureCore build generates `boot.img` in `buildroot/output/images/`
