@@ -24,9 +24,7 @@ buildroot/*.diff
 *~
 *.pyc
 __pycache__/
-.claude
 .qoder
-CLAUDE.md
 AGENTS.md
 win/build/
 win/.wdk/
