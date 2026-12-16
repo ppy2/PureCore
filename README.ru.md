@@ -89,8 +89,7 @@ external реализован и задокументирован; провер�
   прошивка и первый запуск.
 - [`docs/EXTERNAL-MCLK.ru.md`](docs/EXTERNAL-MCLK.ru.md) — внешний MCLK,
   таблица пинов LuckFox Pico MAX и джампер.
-- [`docs/MINIMAL-SQUASHFS.ru.md`](docs/MINIMAL-SQUASHFS.ru.md) — минимальный
-  вариант без сети на SquashFS (ветка `minimal-squashfs`).
+- [`docs/EXTREMELY-MINIMAL-SQUASHFS.ru.md`](docs/EXTREMELY-MINIMAL-SQUASHFS.ru.md) — **экстремально минимальный** вариант без сети на SquashFS (ветка `minimal-squashfs`, проверен на железе: PCM/DSD).
 - [`docs/PROTOCOL.ru.md`](docs/PROTOCOL.ru.md) — vendor-протокол функции B.
 - [`docs/PLAN.ru.md`](docs/PLAN.ru.md) — план реализации и история этапов.
 - [`win/README.ru.md`](win/README.ru.md) — Windows ASIO-драйвер, тесты и

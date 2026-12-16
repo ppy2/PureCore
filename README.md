@@ -87,8 +87,7 @@ pending.
   and first start.
 - [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md) — external MCLK, LuckFox
   Pico MAX pin table and jumper.
-- [`docs/MINIMAL-SQUASHFS.md`](docs/MINIMAL-SQUASHFS.md) — minimal networkless
-  SquashFS variant (branch `minimal-squashfs`).
+- [`docs/EXTREMELY-MINIMAL-SQUASHFS.md`](docs/EXTREMELY-MINIMAL-SQUASHFS.md) — **Extremely Minimal** networkless SquashFS variant (branch `minimal-squashfs`, hardware-validated PCM/DSD).
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — Function B vendor protocol.
 - [`docs/PLAN.md`](docs/PLAN.md) — implementation plan and history.
 - [`win/README.md`](win/README.md) — Windows ASIO DAC driver, tests and
