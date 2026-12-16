@@ -449,7 +449,7 @@ BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
 # BR2_LINUX_KERNEL_CUSTOM_SVN is not set
 BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/armbian/linux-rockchip/archive/refs/heads/rk-6.1-rkr6.1.tar.gz"
 BR2_LINUX_KERNEL_VERSION="custom"
-BR2_LINUX_KERNEL_PATCH="../ext_tree/patches/linux_rv1106.patch ../ext_tree/patches/linux_rv1106_composite.patch ../ext_tree/patches/linux_rv1106_os_desc_fix.patch ../ext_tree/patches/linux_rv1106_raw_dsd_rate.patch ../ext_tree/patches/linux_rv1106_feedback.patch ../ext_tree/patches/linux_rv1106_dsd48_alt2.patch"
+BR2_LINUX_KERNEL_PATCH="../ext_tree/patches/linux_rv1106.patch ../ext_tree/patches/linux_rv1106_composite.patch ../ext_tree/patches/linux_rv1106_os_desc_fix.patch ../ext_tree/patches/linux_rv1106_raw_dsd_rate.patch ../ext_tree/patches/linux_rv1106_feedback.patch ../ext_tree/patches/linux_rv1106_dsd48_alt2.patch ../ext_tree/patches/linux_rv1106_feedback_tuning.patch"
 # BR2_LINUX_KERNEL_USE_DEFCONFIG is not set
 # BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG is not set
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y

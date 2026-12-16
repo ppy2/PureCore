@@ -1,0 +1,85 @@
+--- a/drivers/usb/gadget/function/u_audio.c
++++ b/drivers/usb/gadget/function/u_audio.c
+@@ -343,7 +343,7 @@
+ 	 * Adaptive feedback: PI controller for hi-end audio.
+ 	 *
+ 	 * EMA filter (alpha=1/256): smooths sawtooth from single-threaded router.
+-	 * P-term (Kp=1/32): strong damping, resists buffer changes.
++	 * P-term (Kp=2/rr): strong damping, resists buffer changes.
+ 	 * I-term (Ki=1/262144): very slow integration, no overshoot.
+ 	 *
+ 	 * Clamping anti-windup prevents integrator saturation.
+@@ -358,7 +358,7 @@
+ 			prm->fb_freeze_grace--;
+ 		/*
+ 		 * Emergency unfreeze: if capture buffer drifts beyond
+-		 * safe limits (12.5%–87.5%), the saved pitch doesn't
++		 * safe limits (6.25%–93.75%), the saved pitch doesn't
+ 		 * match this USB host — let PI correct immediately.
+ 		 * Skip during grace period (first 2s) while buffer fills.
+ 		 */
+@@ -371,8 +371,8 @@
+ 			ap = rt->control->appl_ptr % rt->buffer_size;
+ 			fl = (hw >= ap) ? hw - ap
+ 					: hw + rt->buffer_size - ap;
+-			if (fl < rt->buffer_size / 64 ||
+-			    fl > rt->buffer_size * 63 / 64) {
++			if (fl < rt->buffer_size / 16 ||
++			    fl > rt->buffer_size * 15 / 16) {
+ 				prm->fb_freeze = 0;
+ 				goto run_pi;
+ 			}
+@@ -414,7 +414,7 @@
+ 			prm->fb_integral += prm->fb_err_smooth;
+ 
+ 			/* Rate-scaled PI gains.
+-			 * Kp = 1/(32*rr), Ki = 1/(262144*rr).
++			 * Kp = 2/rr, Ki = 1/(262144*rr).
+ 			 *
+ 			 * Ki was reduced 32x (from 8192 to 262144 denom)
+ 			 * to fix oscillation: loop gain at the system's
+@@ -1034,7 +1034,7 @@
+ 	prm->fb_integral = 0;
+ 	prm->fb_err_smooth = 0;
+ 	prm->fb_freeze = 0;
+-	prm->fb_freeze_grace = 0;
++	prm->fb_freeze_grace = 16000;  /* ~2s grace at 8000 feedback/sec (HS) */
+ 	u_audio_set_fback_frequency(audio_dev->gadget->speed, ep,
+ 				    prm->srate, prm->pitch,
+ 				    req_fback->buf);
+@@ -1824,9 +1824,11 @@
+ 	if (val < 500000 || val > 2000000)
+ 		return -EINVAL;
+ 
+-	/* Direct pitch override (diagnostic/manual use) */
++	/* Direct pitch override with PI state reset */
+ 	spin_lock(&uac->c_prm.lock);
+ 	uac->c_prm.pitch = val;
++	uac->c_prm.fb_integral = 0;
++	uac->c_prm.fb_err_smooth = 0;
+ 	spin_unlock(&uac->c_prm.lock);
+ 
+ 	return count;
+--- a/sound/soc/rockchip/rockchip_i2s_tdm.c
++++ b/sound/soc/rockchip/rockchip_i2s_tdm.c
+@@ -243,8 +243,10 @@
+ /* Common DSD switch handling function */
+ static void rockchip_i2s_tdm_handle_dsd_switch(struct rk_i2s_tdm_dev *i2s_tdm, bool enable_dsd)
+ {
+-    if (!i2s_tdm->dsd_on_gpio)
++    if (!i2s_tdm->dsd_on_gpio) {
++        dev_warn(i2s_tdm->dev, "DSD-on GPIO not configured, DSD mode unavailable\n");
+         return;
++    }
+ 
+     if (enable_dsd == i2s_tdm->dsd_mode_active)
+         return;  /* Already in desired state */
+@@ -315,7 +317,7 @@
+         bits_per_word = 32;
+         break;
+     default:
+-        dev_warn_once(NULL, "Unknown DSD format %d, using sample_rate as BCLK\n", format);
++        pr_warn_once("Unknown DSD format %d, using sample_rate as BCLK\n", format);
+         return sample_rate;
+     }
+ 
