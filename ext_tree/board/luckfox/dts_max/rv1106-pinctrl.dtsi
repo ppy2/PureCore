@@ -366,6 +366,12 @@ i2s0_8ch {
             			/* gpio1_d1 - MCLK_SEL signal for external clock switching */
             			<1 RK_PD1 RK_FUNC_GPIO &pcfg_pull_down_drv_level_2>;
 		};
+
+		mclk_source_gpio: mclk-source-gpio {
+			rockchip,pins =
+				/* gpio4_c0 - external MCLK jumper (pin 31, 1.8V): open=PLL, short GND=external */
+				<4 RK_PC0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
 };
 
 	lcd {

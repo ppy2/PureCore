@@ -1,0 +1,218 @@
+--- a/sound/soc/rockchip/rockchip_i2s_tdm.c
++++ b/sound/soc/rockchip/rockchip_i2s_tdm.c
+@@ -101,6 +101,7 @@
+     struct clk *mclk_ext;
+     struct clk *clk_44;
+     struct clk *clk_48;
++    bool mclk_source_from_gpio;
+     struct regmap *regmap;
+     struct regmap *grf;
+     struct snd_dmaengine_dai_dma_data capture_dma_data;
+@@ -138,6 +139,7 @@
+     struct gpio_desc *mute_gpio;
+     struct gpio_desc *mute_inv_gpio;  /* Inverted mute signal (GPIO2_A5, pin 69) */
+     struct gpio_desc *freq_domain_gpio;  /* Frequency domain indicator GPIO (GPIO1_D1) 44.1/48 kHz */
++    struct gpio_desc *mclk_source_gpio;  /* Board jumper: external MCLK vs internal PLL */
+     bool freq_domain_invert;        // Invert frequency domain GPIO polarity
+     
+     /* MCLK multiplier for switching 512/1024 */
+@@ -1591,6 +1593,45 @@
+     return ret;
+ }
+ 
++static int rockchip_i2s_tdm_select_mclk_parent(struct rk_i2s_tdm_dev *i2s_tdm)
++{
++    struct clk *tx_parent, *rx_parent;
++    int ret;
++
++    if (!i2s_tdm->mclk_external)
++        return 0;
++
++    if (!i2s_tdm->mclk_ext) {
++        dev_err(i2s_tdm->dev, "MCLK source is external but mclk_ext clock is missing\n");
++        return -EINVAL;
++    }
++
++    /*
++     * The DTS keeps the PLL parent chain as the boot default. When the
++     * hardware jumper selects the external oscillators, reparent the I2S
++     * TX/RX source muxes to the external clock mux before any rate is set.
++     */
++    tx_parent = clk_get_parent(i2s_tdm->mclk_tx);
++    if (!IS_ERR_OR_NULL(tx_parent) && tx_parent != i2s_tdm->mclk_ext) {
++        ret = clk_set_parent(tx_parent, i2s_tdm->mclk_ext);
++        if (ret) {
++            dev_err(i2s_tdm->dev, "Failed to reparent I2S TX mclk to external source: %d\n", ret);
++            return ret;
++        }
++    }
++    rx_parent = clk_get_parent(i2s_tdm->mclk_rx);
++    if (!IS_ERR_OR_NULL(rx_parent) && rx_parent != i2s_tdm->mclk_ext) {
++        ret = clk_set_parent(rx_parent, i2s_tdm->mclk_ext);
++        if (ret) {
++            dev_err(i2s_tdm->dev, "Failed to reparent I2S RX mclk to external source: %d\n", ret);
++            return ret;
++        }
++    }
++
++    dev_info(i2s_tdm->dev, "MCLK source parent set to external clock\n");
++    return 0;
++}
++
+ static int rockchip_i2s_tdm_hw_params(struct snd_pcm_substream *substream,
+           struct snd_pcm_hw_params *params,
+           struct snd_soc_dai *dai)
+@@ -1610,7 +1651,7 @@
+     
+ 
+     if (i2s_tdm->is_master_mode) {
+-        if (i2s_tdm->mclk_calibrate) {
++        if (i2s_tdm->mclk_calibrate && !i2s_tdm->mclk_external) {
+             rockchip_i2s_tdm_calibrate_mclk(i2s_tdm, substream,
+                             params_rate(params));
+ 
+@@ -1640,6 +1681,9 @@
+             }
+         }
+ if( i2s_tdm->mclk_external ){
++            ret = rockchip_i2s_tdm_select_mclk_parent(i2s_tdm);
++            if (ret)
++                goto err;
+             mclk = i2s_tdm->mclk_tx;
+             if( i2s_tdm->mclk_ext_mux ) {
+                 /* Consider MCLK multiplier for external PLL - match kernel 5.10 behavior */
+@@ -2311,6 +2355,16 @@
+ 
+ static DEVICE_ATTR(mclk_multiplier, 0644, mclk_multiplier_show, mclk_multiplier_store);
+ 
++static ssize_t mclk_source_show(struct device *dev,
++                                struct device_attribute *attr,
++                                char *buf)
++{
++    struct rk_i2s_tdm_dev *i2s_tdm = dev_get_drvdata(dev);
++    return sprintf(buf, "%s\n", i2s_tdm->mclk_external ? "external" : "pll");
++}
++
++static DEVICE_ATTR(mclk_source, 0444, mclk_source_show, NULL);
++
+ /* DSD channel swap sysfs interface */
+ 
+ static ssize_t dsd_sample_swap_show(struct device *dev,
+@@ -3580,6 +3634,16 @@
+         dev_info(&pdev->dev, "ROCKCHIP_I2S_TDM: Frequency domain GPIO available for polarity control\n");
+     }
+ 
++    /* Board jumper selecting internal PLL (open) or external MCLK (to GND) */
++    i2s_tdm->mclk_source_gpio = devm_gpiod_get_optional(&pdev->dev, "mclk-source", GPIOD_IN);
++    if (IS_ERR(i2s_tdm->mclk_source_gpio)) {
++        dev_err(&pdev->dev, "Failed to get MCLK source jumper GPIO: %ld\n",
++                PTR_ERR(i2s_tdm->mclk_source_gpio));
++        i2s_tdm->mclk_source_gpio = NULL;
++    } else if (i2s_tdm->mclk_source_gpio) {
++        dev_info(&pdev->dev, "ROCKCHIP_I2S_TDM: MCLK source jumper GPIO found\n");
++    }
++
+     of_id = of_match_device(rockchip_i2s_tdm_match, &pdev->dev);
+     if (!of_id)
+     return -EINVAL;
+@@ -3664,31 +3728,56 @@
+     if (IS_ERR(i2s_tdm->mclk_rx))
+     return PTR_ERR(i2s_tdm->mclk_rx);
+ 
+-  i2s_tdm->mclk_external = 0;
+-    i2s_tdm->mclk_external =
+-        of_property_read_bool(node, "my,mclk_external");
+-    if (i2s_tdm->mclk_external) {
+-        dev_dbg(&pdev->dev, "External MCLK mode detected\n");
+-        i2s_tdm->mclk_ext = devm_clk_get(&pdev->dev, "mclk_ext");
+-        if (IS_ERR(i2s_tdm->mclk_ext)) {
+-            return dev_err_probe(i2s_tdm->dev, PTR_ERR(i2s_tdm->mclk_ext),
+-                 "Failed to get clock mclk_ext\n");
+-        }
+-        dev_info(&pdev->dev, "mclk_ext clock loaded successfully\n");
+-
+-        i2s_tdm->mclk_ext_mux = 0;
+-        i2s_tdm->clk_44 = devm_clk_get(&pdev->dev, "clk_44");
+-        if (!IS_ERR(i2s_tdm->clk_44)) {
+-            dev_info(&pdev->dev, "clk_44 loaded successfully\n");
+-            i2s_tdm->clk_48 = devm_clk_get(&pdev->dev, "clk_48");
+-            if (!IS_ERR(i2s_tdm->clk_48)) {
+-                i2s_tdm->mclk_ext_mux = 1;
+-                dev_info(&pdev->dev, "clk_48 loaded successfully - external clock switching enabled\n");
++    i2s_tdm->mclk_external = of_property_read_bool(node, "my,mclk_external");
++    i2s_tdm->mclk_source_from_gpio = false;
++    if (i2s_tdm->mclk_source_gpio) {
++        int ext = gpiod_get_value_cansleep(i2s_tdm->mclk_source_gpio);
++
++        if (ext < 0) {
++            dev_err(&pdev->dev, "Failed to read MCLK source jumper GPIO: %d\n", ext);
++        } else {
++            i2s_tdm->mclk_external = ext ? true : false;
++            i2s_tdm->mclk_source_from_gpio = true;
++            dev_info(&pdev->dev, "ROCKCHIP_I2S_TDM: MCLK source jumper = %s\n",
++                     i2s_tdm->mclk_external ? "external" : "pll");
++        }
++    } else if (i2s_tdm->mclk_external) {
++        dev_info(&pdev->dev, "ROCKCHIP_I2S_TDM: MCLK source = external (DT property, no jumper GPIO)\n");
++    }
++
++    {
++        bool has_ext_clocks = of_property_match_string(node, "clock-names", "mclk_ext") >= 0;
++
++        if (i2s_tdm->mclk_external || has_ext_clocks) {
++            i2s_tdm->mclk_ext = devm_clk_get(&pdev->dev, "mclk_ext");
++            if (IS_ERR(i2s_tdm->mclk_ext)) {
++                if (i2s_tdm->mclk_external)
++                    return dev_err_probe(i2s_tdm->dev, PTR_ERR(i2s_tdm->mclk_ext),
++                         "Failed to get clock mclk_ext\n");
++                dev_warn(&pdev->dev, "mclk_ext clock not available: %ld\n", PTR_ERR(i2s_tdm->mclk_ext));
++                i2s_tdm->mclk_ext = NULL;
+             } else {
+-                dev_warn(&pdev->dev, "Failed to get clk_48: %ld\n", PTR_ERR(i2s_tdm->clk_48));
++                dev_info(&pdev->dev, "mclk_ext clock loaded successfully\n");
++
++                i2s_tdm->mclk_ext_mux = 0;
++                i2s_tdm->clk_44 = devm_clk_get(&pdev->dev, "clk_44");
++                if (!IS_ERR(i2s_tdm->clk_44)) {
++                    dev_info(&pdev->dev, "clk_44 loaded successfully\n");
++                    i2s_tdm->clk_48 = devm_clk_get(&pdev->dev, "clk_48");
++                    if (!IS_ERR(i2s_tdm->clk_48)) {
++                        i2s_tdm->mclk_ext_mux = 1;
++                        dev_info(&pdev->dev, "clk_48 loaded successfully - external clock switching enabled\n");
++                    } else {
++                        dev_warn(&pdev->dev, "Failed to get clk_48: %ld\n", PTR_ERR(i2s_tdm->clk_48));
++                    }
++                } else {
++                    dev_warn(&pdev->dev, "Failed to get clk_44: %ld\n", PTR_ERR(i2s_tdm->clk_44));
++                }
+             }
+-        } else {
+-            dev_warn(&pdev->dev, "Failed to get clk_44: %ld\n", PTR_ERR(i2s_tdm->clk_44));
++        }
++        if (i2s_tdm->mclk_external && !i2s_tdm->mclk_ext_mux) {
++            dev_err(&pdev->dev, "External MCLK selected but external clock mux clocks are unavailable\n");
++            return -EINVAL;
+         }
+     }
+ 
+@@ -3884,6 +3973,12 @@
+         /* Not critical, continue */
+     }
+ 
++    ret = device_create_file(&pdev->dev, &dev_attr_mclk_source);
++    if (ret) {
++        dev_err(&pdev->dev, "Failed to create mclk_source sysfs attribute: %d\n", ret);
++        /* Not critical, continue */
++    }
++
+     
+     /* Create sysfs attribute for DSD sample swap */
+     ret = device_create_file(&pdev->dev, &dev_attr_dsd_sample_swap);
+@@ -3954,6 +4049,7 @@
+ 
+     /* Remove sysfs attributes */
+     device_remove_file(&pdev->dev, &dev_attr_mclk_multiplier);
++    device_remove_file(&pdev->dev, &dev_attr_mclk_source);
+     device_remove_file(&pdev->dev, &dev_attr_dsd_sample_swap);
+     device_remove_file(&pdev->dev, &dev_attr_pcm_channel_swap);
+     device_remove_file(&pdev->dev, &dev_attr_dsd_physical_swap);

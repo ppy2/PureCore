@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — 2.1.0
+
+### Firmware
+
+- Unified DTB containing both the internal PLL clock tree and external
+  45.1584 / 49.152 MHz oscillator trees. A hardware jumper on GPIO4_C0
+  (pin 31, 1.8 V) selects the mode at boot: open = PLL, short to GND =
+  external MCLK. GPIO1_D1 remains the 44.1/48 frequency-domain selector.
+- `rockchip_i2s_tdm` reads the jumper at probe, switches the I2S TX/RX clock
+  parents for external mode, and exposes the active source via sysfs
+  `mclk_source` (`pll` / `external`).
+- `S94ioi2s` derives the clock-routing register from the driver status
+  instead of requiring `i2s.conf` or a DTB swap.
+
 ## 2.0.0 — 2026-12-16
 
 ### Firmware

@@ -44,14 +44,19 @@ driver.
 - **USB mode:** device/gadget (USB → I2S audio bridge)
 - **Audio output:** I2S DAC / DSD path (e.g. DSC2)
 - **Max sample rate:** PCM 768 kHz/32-bit and DSD512
-- **Clock source:** internal PLL clocking, providing high-quality audio
-  timing comparable to dedicated crystal oscillators
+- **Clock source:** internal RV1106 PLL (default) or external 45.1584 /
+  49.152 MHz oscillators selected by a hardware jumper on GPIO4_C0 (pin 31,
+  1.8 V): open (internal pull-up) = internal PLL, short to GND = external
+  MCLK. GPIO1_D1 remains the 44.1/48 kHz frequency-domain selector.
 
 ## Precision clocking
 
-The project uses the RV1106 internal PLL for audio clock generation. This
-allows precise timing comparable to dedicated hardware crystal oscillators,
-which is essential for high-resolution audio playback.
+The firmware can generate audio clocks from the RV1106 internal PLL or from
+external 45.1584 / 49.152 MHz oscillators, providing timing comparable to
+dedicated crystal oscillators. A single unified DTB contains both clock trees;
+the I2S driver reads the GPIO4_C0 jumper at probe time and reports the active
+source in `/sys/devices/platform/ffae0000.i2s/mclk_source` (`pll` or
+`external`). `S94ioi2s` uses that status to configure the SoC clock routing.
 
 ## Supported modes
 

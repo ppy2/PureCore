@@ -48,6 +48,21 @@ USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
   vendor raw card, sysfs `rate` stores the raw bitrate (DSD bitrate), which
   the router uses to select `DSD_U32_LE` / LRCK = bitrate/32.
 
+## Clocking (v2.1)
+
+The device supports two mutually exclusive MCLK sources in one unified DTB:
+
+- **Internal PLL** (default, jumper open): RV1106 GPLL generates 45.1584 or
+  49.152 MHz at MCLK=1024x for the 44.1 and 48 kHz families.
+- **External oscillators** (jumper GPIO4_C0 shorted to GND): fixed 45.1584 and
+  49.152 MHz inputs selected by GPIO1_D1; the I2S driver uses the external
+  clock parents and does not run PLL calibration.
+
+GPIO4_C0 is pin 31 on the LuckFox Pico MAX (1.8 V domain). The jumper is read
+once by `rockchip_i2s_tdm` during probe; `/sys/devices/platform/ffae0000.i2s/mclk_source`
+reports `pll` or `external`, and `S94ioi2s` sets the SoC routing register
+accordingly.
+
 ## Constraints
 
 - One RV1106 UDC → one composite USB device, not two physical devices.

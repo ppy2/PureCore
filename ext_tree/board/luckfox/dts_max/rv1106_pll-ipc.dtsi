@@ -10,9 +10,34 @@
 	};
 
 
-/*********************I2S_PLL_CLOCK_BEGIN*****************************/
+/*********************I2S_UNIFIED_CLOCK_BEGIN*****************************/
+/*
+ * Unified clock tree: internal PLL (default) or external 45.1584/49.152 MHz
+ * oscillators.  Hardware jumper on GPIO4_C0 (pin 31, 1.8V, active low):
+ *   open  (internal pull-up) -> internal PLL
+ *   short to GND             -> external MCLK
+ * GPIO1_D1 remains the 44.1/48 frequency-domain selector for the external
+ * oscillator mux and must not be used for the mode jumper.
+ */
+	osc_49m: osc-49m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <49152000>;
+	};
 
-/*********COMMENT_THIS_NODE_IF_YOU_PLANNING_TO_USE_EXT_MASTERCLOCK***********/
+	osc_45m: osc-45m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <45158400>;
+	};
+
+	i2s0_mclkin: i2s0_mclkin {
+		compatible = "gpio-mux-clock";
+		#clock-cells = <0>;
+		clock-output-names = "i2s0_mclkin";
+		clocks = <&osc_49m>, <&osc_45m>;
+		select-gpios = <&gpio1 RK_PD1 GPIO_ACTIVE_HIGH>;
+	};
 
 	i2s0_8ch: i2s@ffae0000 {
 		compatible = "rockchip,rv1106-i2s-tdm";
@@ -21,11 +46,13 @@
 
 		clocks = <&cru MCLK_I2S0_8CH_TX>, <&cru MCLK_I2S0_8CH_RX>, <&cru HCLK_I2S0>,
 			 <&cru CLK_I2S0_8CH_TX_SRC>, <&cru CLK_I2S0_8CH_RX_SRC>,
-		 	 <&cru PLL_GPLL>, <&cru PLL_GPLL>;
+			 <&cru PLL_GPLL>, <&cru PLL_GPLL>,
+			 <&i2s0_mclkin>, <&osc_45m>, <&osc_49m>;
 
 		clock-names = "mclk_tx", "mclk_rx", "hclk",
-		    	      "mclk_tx_src", "mclk_rx_src",
-		      	      "mclk_root0", "mclk_root1";
+			      "mclk_tx_src", "mclk_rx_src",
+			      "mclk_root0", "mclk_root1",
+			      "mclk_ext", "clk_44", "clk_48";
 
 		rockchip,mclk-calibrate;
 		rockchip,no-fractional-divider;
@@ -50,8 +77,10 @@
 		mute-inv-gpios = <&gpio2 RK_PA5 GPIO_ACTIVE_HIGH>;
 		dsd-enable-gpios = <&gpio1 RK_PD0 GPIO_ACTIVE_HIGH>;
 		freq-domain-gpios = <&gpio1 RK_PD1 GPIO_ACTIVE_HIGH>;
-                pinctrl-names = "default";
-	        pinctrl-0 = <&i2s0_lrck 
+		/* Jumper: GPIO4_C0 (pin 31, 1.8V), active low; open pull-up = PLL */
+		mclk-source-gpios = <&gpio4 RK_PC0 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2s0_lrck 
 				&i2s0_mclk 
 				&i2s0_sclk 
 				&i2s0_sdi0 
@@ -61,11 +90,13 @@
 				&i2s0_sdo3_sdi1 
 				&mute_gpio
 				&mute_inv_gpio
-				&dsd_on_gpio>;
+				&dsd_on_gpio
+				&mclk_sel_gpio
+				&mclk_source_gpio>;
 	        status = "okay";                     
 	};
 
-/******************I2S_PLL_CLOCK_END************************/
+/******************I2S_UNIFIED_CLOCK_END************************/
 
 
 

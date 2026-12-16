@@ -1,29 +1,34 @@
 #!/bin/sh
 #
-# sshd        Config I2S direction.
+# Configure I2S outside/inside clock routing.
+# The kernel driver reads the hardware jumper on GPIO4_C0 (pin 31, 1.8V):
+#   open (pull-up) -> pll
+#   short to GND   -> external (45.1584 / 49.152 MHz oscillators)
+# /etc/i2s.conf MODE= is only a fallback if the driver sysfs attribute is missing.
 #
 
 start() {
-    # Check if configuration file exists
-    if [ ! -f /etc/i2s.conf ]; then
-        echo "Config file /etc/i2s.conf not found"
-        exit 1
+    MODE=""
+    if [ -r /sys/devices/platform/ffae0000.i2s/mclk_source ]; then
+        MODE=$(tr -d ' \n\r' < /sys/devices/platform/ffae0000.i2s/mclk_source)
     fi
 
-    # Extract MODE value, removing any whitespace
-    MODE=$(grep '^MODE=' /etc/i2s.conf | cut -d'=' -f2 | tr -d '[:space:]')
-    if [ -z "$MODE" ]; then
-        echo "MODE not set in /etc/i2s.conf"
-        exit 1
+    if [ "$MODE" != "external" ] && [ "$MODE" != "pll" ]; then
+        if [ ! -f /etc/i2s.conf ]; then
+            echo "Config file /etc/i2s.conf not found"
+            exit 1
+        fi
+        MODE=$(grep '^MODE=' /etc/i2s.conf | cut -d'=' -f2 | tr -d '[:space:]')
+        [ "$MODE" = "ext" ] && MODE="external"
     fi
 
-    printf "Configuring I2S Outside: "
-    if [ "$MODE" = "ext" ]; then
+    printf "Configuring I2S clock source (%s): " "$MODE"
+    if [ "$MODE" = "external" ]; then
         io -4 0xff000004 0x007c001c
     elif [ "$MODE" = "pll" ]; then
         io -4 0xff000004 0x007c003c
     else
-        echo "Invalid MODE in /etc/i2s.conf"
+        echo "Invalid MODE '$MODE'"
         exit 1
     fi
     echo "OK"
@@ -56,4 +61,3 @@ case "$1" in
 esac
 
 exit $?
-
