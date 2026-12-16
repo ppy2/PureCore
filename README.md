@@ -1,6 +1,6 @@
-# PureCore 2.0 — USB Hi-Resolution Audio Interface
+# PureCore 2.1 — USB Hi-Resolution Audio Interface
 
-**Version:** 2.0.0
+**Version:** 2.1.0
 
 Embedded Linux system for Luckfox Pico PRO/MAX (RV1106) that turns the board
 into a high-resolution USB audio bridge to I2S/DSD. Version 2.0 introduces a
@@ -17,6 +17,14 @@ driver.
   descriptors) → user-mode `PureCoreASIO.dll` → ASIO PCM S32_LE 44.1–768 kHz
   + native DSD64–512. No Windows kernel driver, no driver signing and no
   `testsigning` are required.
+
+## What's new in 2.1
+
+- Unified DTB with both internal PLL and external 45.1584 / 49.152 MHz clock
+  trees; hardware jumper on GPIO4_C0 (LuckFox Pico MAX pin 31) selects the
+  mode at boot and the driver reports it via sysfs `mclk_source`.
+- Complete external MCLK documentation with the LuckFox Pico MAX pin table:
+  [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md).
 
 ## What's new in 2.0
 

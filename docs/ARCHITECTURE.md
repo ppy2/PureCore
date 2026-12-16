@@ -1,4 +1,4 @@
-# PureCore 2.0 Architecture
+# PureCore 2.1 Architecture
 
 USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
 `USB\VID_1209&PID_2468`; child functions receive `&MI_xx`. The old VID/PID

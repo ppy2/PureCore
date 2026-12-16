@@ -92,7 +92,7 @@ is unavailable.
 ## Status
 
 - The unified DTB, driver patch, jumper input and PLL regression test are in
-  the `v2.1-mclk-unified` branch.
+  the main development tree (`master`, v2.1).
 - PLL mode was verified on the PureCore test board (48 kHz PCM and DSD512,
   zero XRUNs).
 - The external mode path is implemented and documented; it must be validated
