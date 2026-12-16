@@ -13,6 +13,10 @@
   `mclk_source` (`pll` / `external`).
 - `S94ioi2s` derives the clock-routing register from the driver status
   instead of requiring `i2s.conf` or a DTB swap.
+- Added `docs/EXTERNAL-MCLK.md` with the LuckFox Pico MAX pin table
+  (GPIO4_C0/pin 31 jumper, GPIO4_C1/pin 32 spare, GPIO2_A2/pin 26 MCLK,
+  GPIO1_D1/pin 20 MCLK_SEL), jumper wiring, clock requirements and
+  verification commands.
 
 ## 2.0.0 — 2026-12-16
 

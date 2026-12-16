@@ -58,10 +58,13 @@ The device supports two mutually exclusive MCLK sources in one unified DTB:
   49.152 MHz inputs selected by GPIO1_D1; the I2S driver uses the external
   clock parents and does not run PLL calibration.
 
-GPIO4_C0 is pin 31 on the LuckFox Pico MAX (1.8 V domain). The jumper is read
-once by `rockchip_i2s_tdm` during probe; `/sys/devices/platform/ffae0000.i2s/mclk_source`
-reports `pll` or `external`, and `S94ioi2s` sets the SoC routing register
-accordingly.
+GPIO4_C0 is pin 31 on the LuckFox Pico MAX (1.8 V domain; GPIO4_C1 / pin 32
+is spare, GND is pin 33). The jumper is read once by `rockchip_i2s_tdm`
+during probe; `/sys/devices/platform/ffae0000.i2s/mclk_source` reports `pll`
+or `external`, and `S94ioi2s` sets the SoC routing register accordingly.
+The external clock enters on the I2S MCLK pin (GPIO2_A2, pin 26), while
+GPIO1_D1 (pin 20) selects the 44.1/48 frequency domain. The full LuckFox Pico
+MAX pin table and wiring instructions are in [`EXTERNAL-MCLK.md`](EXTERNAL-MCLK.md).
 
 ## Constraints
 

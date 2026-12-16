@@ -45,9 +45,12 @@ driver.
 - **Audio output:** I2S DAC / DSD path (e.g. DSC2)
 - **Max sample rate:** PCM 768 kHz/32-bit and DSD512
 - **Clock source:** internal RV1106 PLL (default) or external 45.1584 /
-  49.152 MHz oscillators selected by a hardware jumper on GPIO4_C0 (pin 31,
-  1.8 V): open (internal pull-up) = internal PLL, short to GND = external
-  MCLK. GPIO1_D1 remains the 44.1/48 kHz frequency-domain selector.
+  49.152 MHz oscillators selected by a hardware jumper on **GPIO4_C0
+  (LuckFox Pico MAX pin 31, 1.8 V)**: open (internal pull-up) = internal PLL,
+  short to GND (pin 33) = external MCLK. GPIO4_C1 (pin 32) is a spare 1.8 V
+  GPIO; GPIO1_D1 (pin 20) remains the 44.1/48 kHz frequency-domain selector
+  and must not be used for the jumper. See [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md)
+  for the complete pin table, wiring and verification steps.
 
 ## Precision clocking
 
