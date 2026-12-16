@@ -14,6 +14,10 @@ firmware for dedicated USB → I2S/DSD playback:
 
 The normal `master` firmware is unchanged; this is a separate variant.
 
+The audio path is unchanged: `uac2_router` still opens ALSA with
+`SND_PCM_ACCESS_RW_INTERLEAVED` and uses `snd_pcm_readi()`/`snd_pcm_writei()`
+(copy-user); no mmap transport was introduced.
+
 ## Build
 
 ```bash

@@ -14,6 +14,10 @@
 
 Обычная прошивка в `master` не изменена; это отдельный вариант.
 
+Аудиотракт не изменён: `uac2_router` по-прежнему открывает ALSA с
+`SND_PCM_ACCESS_RW_INTERLEAVED` и использует `snd_pcm_readi()`/`snd_pcm_writei()`
+(copy-user); mmap-транспорт не вносился.
+
 ## Сборка
 
 ```bash
