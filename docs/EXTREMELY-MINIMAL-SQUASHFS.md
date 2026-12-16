@@ -134,9 +134,6 @@ the SquashFS image without `www-data`, network directories or log files.
   a full `CONFIG_NET=n` build requires adding a sysfs stream-state attribute in
   `u_audio.c` and rewriting the router from Netlink uevents to sysfs polling;
   that is a separate follow-up.
-- **Thermal:** long DSD512 sessions heat the RV1106 to roughly 75–80 °C;
-  passive cooling (small heatsink or thermal pad on the SoC, free convection)
-  is recommended. Lowering CPU frequency does not meaningfully reduce heat.
 
 ## Current status
 

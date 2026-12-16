@@ -79,9 +79,5 @@ MAX pin table and wiring instructions are in [`EXTERNAL-MCLK.md`](EXTERNAL-MCLK.
   stopping the active stream.
 - WinUSB isoch on Windows 10 has limitations with variable isochronous packet
   sizes; the baseline is bulk with buffering and status flow control.
-- **Thermal:** long DSD512 sessions heat the RV1106 to roughly 75–80 °C;
-  passive cooling (small heatsink or thermal pad on the SoC, free convection)
-  is recommended. Lowering CPU frequency does not meaningfully reduce the
-  temperature because the same streaming work simply takes more CPU time.
 - Function A and Function B use different endpoint sets; verify the DWC3
   endpoint budget at stage 1.
