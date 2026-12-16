@@ -1,5 +1,7 @@
 # UAC2 Router - Sysfs-based Implementation
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 ## Description
 
 Router for transferring audio from USB UAC2 Gadget to I2S, using the new sysfs interface from the modified `u_audio.c` driver.

@@ -1,5 +1,7 @@
 # Function B vendor raw protocol (implemented baseline)
 
+> Русская версия: [PROTOCOL.ru.md](PROTOCOL.ru.md)
+
 Interface: vendor-specific (class 0xFF), **separate from UAC2** in the same
 configuration. Implemented by the kernel gadget function `f_vendor.c`
 (`functions/vendor.usb0`, ALSA card `PureCoreRaw_Gadget` / `uac_cardN`).

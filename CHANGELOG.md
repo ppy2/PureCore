@@ -1,5 +1,7 @@
 # Changelog
 
+> Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
+
 ## 2.1.0 — 2026-12-16
 
 ### Firmware
@@ -15,6 +17,8 @@
   instead of requiring `i2s.conf` or a DTB swap.
 - Documentation notes that the default internal PLL mode provides excellent
   sound quality (widely noted by experts); external MCLK is optional.
+- Added Russian-language documentation copies (`*.ru.md`) alongside the
+  English originals.
 - Added `docs/EXTERNAL-MCLK.md` with the LuckFox Pico MAX pin table
   (GPIO4_C0/pin 31 jumper, GPIO4_C1/pin 32 spare, GPIO2_A2/pin 26 MCLK,
   GPIO1_D1/pin 20 MCLK_SEL), jumper wiring, clock requirements and

@@ -1,5 +1,7 @@
 # PureCore 2.0 — Composite + WinUSB ASIO implementation plan
 
+> Русская версия: [PLAN.ru.md](PLAN.ru.md)
+
 **Goal:** provide two independent devices on Windows without a custom kernel
 driver and without test signing: a standard WASAPI device via `usbaudio2.sys`
 and an ASIO device via a user-mode DLL + in-box WinUSB on the RV1106 composite

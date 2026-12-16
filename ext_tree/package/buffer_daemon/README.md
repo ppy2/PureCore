@@ -1,5 +1,7 @@
 # Buffer Daemon for UAC2 Feedback Control
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 Real-time buffer monitoring daemon for UAC2 audio feedback control.
 
 ## Features

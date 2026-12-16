@@ -1,5 +1,7 @@
 # PureCore 2.1 — USB Hi-Resolution Audio Interface
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 **Version:** 2.1.0
 
 Embedded Linux system for Luckfox Pico PRO/MAX (RV1106) that turns the board

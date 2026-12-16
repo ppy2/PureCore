@@ -1,5 +1,7 @@
 # PureCore on a Linux host: native DSD through the standard `snd-usb-audio` driver
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 ## What this provides
 
 A Linux host (Roon, HQPlayer, MPD, `aplay`, and any ALSA player) sees

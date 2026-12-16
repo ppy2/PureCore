@@ -1,5 +1,7 @@
 # PureCore ASIO Windows installer
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 `PureCoreASIO.iss` builds the Inno Setup installer `PureCoreASIO-Setup-2.0.0.exe`.
 It installs the user-mode WinUSB ASIO driver:
 

@@ -1,5 +1,7 @@
 # PureCore 2.1 Architecture
 
+> Русская версия: [ARCHITECTURE.ru.md](ARCHITECTURE.ru.md)
+
 USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
 `USB\VID_1209&PID_2468`; child functions receive `&MI_xx`. The old VID/PID
 `152A:8852` from the PureCore/XingCore project is not used in this project.

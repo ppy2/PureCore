@@ -1,0 +1,66 @@
+# PureCore ASIO (WinUSB, user-mode)
+
+> English version: [README.md](README.md)
+
+`PureCoreASIO.dll` предоставляет vendor-интерфейс композитного гаджета RV1106
+(`VID_1209:PID_2468`, `MI_02`) как ASIO-драйвер без драйвера ядра и без test
+signing:
+
+- Устройство: штатный Windows `winusb.sys`, автоматически привязываемый через
+  расширенные дескрипторы MS OS гаджета (`DeviceInterfaceGUID`).
+- Транспорт: WinUSB bulk OUT в vendor-интерфейсе alt setting 1.
+- Форматы: PCM стерео `ASIOSTInt32LSB` 44.1/48/88.2/96/176.4/192/352.8/384/
+  705.6/768 кГц; native DSD стерео `ASIOSTDSDInt8LSB1` DSD64–512
+  (2.8224–22.5792 МГц, семейства 44.1 и 48).
+
+## Сборка
+
+В Linux с MinGW-w64 (`x86_64-w64-mingw32-g++-posix`,
+`i686-w64-mingw32-g++-posix`):
+
+```sh
+make -C win/asio all tests
+```
+
+Результаты в `win/build/`:
+- `PureCoreASIO.dll` — ASIO-драйвер x64
+- `PureCoreASIO32.dll` — ASIO-драйвер x86
+- `asio_test.exe` — автономный smoke-тест ASIO (загружает DLL напрямую, без установки)
+- `PureCoreASIO_mock.dll` — mock-транспорт для тестов в Wine
+
+## Smoke-тест (без регистрации)
+
+Сначала остановите любое воспроизведение WASAPI (роутер переключает I2S на raw-
+карту, когда ASIO открывает поток):
+
+```powershell
+.\asio_test.exe .\PureCoreASIO.dll pcm 2
+.\asio_test.exe .\PureCoreASIO.dll pcm 2 768000 512
+.\asio_test.exe .\PureCoreASIO.dll dsd 2 2822400 8192
+.\asio_test.exe .\PureCoreASIO.dll dsd 2 22579200 8192
+```
+
+Лог: `%APPDATA%\PureCore\PureCoreAsio.log`.
+
+## Установка для ASIO-хоста (Roon, foobar2000, REAPER, ...)
+
+Используйте установщик Inno Setup `win/dist/PureCoreASIO-Setup-2.0.0.exe`
+(собирается из `win/install/PureCoreASIO.iss`, см. `win/install/README.md`).
+Он устанавливает обе DLL в `C:\Program Files\PureCore ASIO`, регистрирует
+COM in-proc серверы (x64 и x86) и `HKLM\SOFTWARE\ASIO\PureCore ASIO`, а
+также предусматривает удаление через «Приложения и возможности». Драйвер ядра /
+test signing не требуются: Windows привязывает `winusb.sys` к MI_02
+автоматически через MS OS-дескрипторы гаджета.
+
+Ручная альтернатива из командной строки с правами администратора: запустить
+`win\install\install.bat` (или `regsvr32 PureCoreASIO.dll` + `regsvr32
+PureCoreASIO32.dll`). Удаление — `uninstall.bat`.
+
+## Примечания
+
+- Пейсинг хоста замкнутый: фоновый поток опрашивает vendor `GET_STATUS` v2
+  телеметрию очереди (`frames_consumed`, `queued_frames`) каждые 20 мс и
+  корректирует таймер ASIO (целевое заполнение ~5 мс, минимум 2 ASIO-блока).
+- На I2S одновременно активен только один источник: UAC2/WASAPI или
+  vendor/ASIO. Запуск одного автоматически переключает роутер; остановка
+  освобождает I2S.

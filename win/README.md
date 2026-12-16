@@ -1,5 +1,7 @@
 # PureCore ASIO (WinUSB, user-mode)
 
+> Русская версия: [README.ru.md](README.ru.md)
+
 `PureCoreASIO.dll` exposes the RV1106 composite gadget's vendor interface
 (`VID_1209:PID_2468`, `MI_02`) as an ASIO driver without any kernel-mode
 driver or test signing:

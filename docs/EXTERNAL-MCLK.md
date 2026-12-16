@@ -1,5 +1,7 @@
 # External MCLK (v2.1)
 
+> Русская версия: [EXTERNAL-MCLK.ru.md](EXTERNAL-MCLK.ru.md)
+
 PureCore v2.1 uses a single unified DTB containing both clock trees:
 
 - **Internal PLL** (default): RV1106 GPLL generates the audio MCLK.
