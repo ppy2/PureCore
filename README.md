@@ -70,6 +70,15 @@ After flashing the default access is:
 ssh root@10.10.10.10   # password: purefox
 ```
 
+## Cooling recommendation
+
+Long DSD512 sessions heat the RV1106 SoC to roughly 75–80 °C. For reliable
+long-term operation, provide **passive cooling**: a small aluminium heatsink
+or a thermal pad thermally coupled to the SoC, with free air convection around
+the board. Reducing CPU frequency does not meaningfully lower the temperature
+— the streaming workload simply occupies more CPU time — so passive heat
+dissipation is the preferred measure. An active fan is not required.
+
 ## External clock option (v2.1)
 
 The default internal-PLL mode already provides excellent sound quality — many
