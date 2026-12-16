@@ -24,7 +24,9 @@ driver.
   trees; hardware jumper on GPIO4_C0 (LuckFox Pico MAX pin 31) selects the
   mode at boot and the driver reports it via sysfs `mclk_source`.
 - Complete external MCLK documentation with the LuckFox Pico MAX pin table:
-  [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md).
+  [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md). The internal PLL mode
+  already provides excellent sound quality according to multiple experts;
+  external clocking is a facultative option.
 
 ## What's new in 2.0
 
@@ -64,10 +66,13 @@ driver.
 
 The firmware can generate audio clocks from the RV1106 internal PLL or from
 external 45.1584 / 49.152 MHz oscillators, providing timing comparable to
-dedicated crystal oscillators. A single unified DTB contains both clock trees;
-the I2S driver reads the GPIO4_C0 jumper at probe time and reports the active
-source in `/sys/devices/platform/ffae0000.i2s/mclk_source` (`pll` or
-`external`). `S94ioi2s` uses that status to configure the SoC clock routing.
+dedicated crystal oscillators. Many experts and listeners report that the
+internal PLL mode already delivers unexpectedly good sound quality; external
+MCLK is therefore an optional/facultative enhancement, not a requirement for
+high-quality playback. A single unified DTB contains both clock trees; the I2S
+driver reads the GPIO4_C0 jumper at probe time and reports the active source in
+`/sys/devices/platform/ffae0000.i2s/mclk_source` (`pll` or `external`).
+`S94ioi2s` uses that status to configure the SoC clock routing.
 
 ## Supported modes
 

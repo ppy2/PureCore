@@ -5,6 +5,11 @@ PureCore v2.1 uses a single unified DTB containing both clock trees:
 - **Internal PLL** (default): RV1106 GPLL generates the audio MCLK.
 - **External MCLK**: 45.1584 MHz / 49.152 MHz oscillators feed the I2S MCLK input.
 
+The internal PLL mode unexpectedly delivers excellent sound quality: this is
+noted by many experts and listeners. External clocking is therefore a
+**facultative/optional** enhancement, not a requirement for good sound; the
+default open-jumper PLL configuration is a fully valid high-quality mode.
+
 The active source is selected by a hardware jumper on **GPIO4_C0** and is read
 once by the `rockchip_i2s_tdm` driver during probe. No DTB swap and no web
 interface are required.
@@ -93,6 +98,8 @@ is unavailable.
 
 - The unified DTB, driver patch, jumper input and PLL regression test are in
   the main development tree (`master`, v2.1).
+- PLL sound quality is highly regarded by experts; external MCLK remains an
+  optional upgrade path.
 - PLL mode was verified on the PureCore test board (48 kHz PCM and DSD512,
   zero XRUNs).
 - The external mode path is implemented and documented; it must be validated
