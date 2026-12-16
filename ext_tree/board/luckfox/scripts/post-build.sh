@@ -30,6 +30,12 @@ if [ -f "$TARGET_DIR/etc/ssh/sshd_config" ]; then
     sed -i "s/#PermitRootLogin prohibit-password/PermitRootLogin yes/g" "$TARGET_DIR/etc/ssh/sshd_config"
 fi
 
+# Keep root SSH maintenance key readable only by root
+if [ -f "$TARGET_DIR/root/.ssh/authorized_keys" ]; then
+    chmod 700 "$TARGET_DIR/root/.ssh"
+    chmod 600 "$TARGET_DIR/root/.ssh/authorized_keys"
+fi
+
 # Remove GDB Python helper files (they prevent buildroot's strip from working)
 find $TARGET_DIR -name "*-gdb.py" -delete
 
