@@ -23,7 +23,7 @@ On Windows, open `PureCoreASIO.iss` in Inno Setup 6 or run:
 iscc PureCoreASIO.iss
 ```
 
-On Linux (Inno Setup installed under Wine):
+On Linux (Inno Setup installed under Wine; Debian/Ubuntu packages: `make mingw-w64 wine`; default prefix `$HOME/.wine-purecore`, override with `WINEPREFIX`/`ISCC`):
 
 ```sh
 ./build_installer.sh

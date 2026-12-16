@@ -23,6 +23,11 @@ vendor-интерфейс композитного гаджета RV1106 (`VID_1
 ./build_win.sh
 ```
 
+Пакеты в Debian/Ubuntu: `make mingw-w64 wine`; заголовки ASIO SDK уже лежат в
+`win/asio/sdk/`. Установите Inno Setup 6 в Wine (по умолчанию
+`$HOME/.wine-purecore` или задайте `WINEPREFIX`/`ISCC`). В Windows DLL можно
+собрать через MinGW-w64/MSYS2, а инсталлятор — нативно через Inno Setup 6.
+
 Или по отдельности:
 
 ```sh

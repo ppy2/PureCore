@@ -23,7 +23,7 @@
 iscc PureCoreASIO.iss
 ```
 
-В Linux (Inno Setup под Wine):
+В Linux (Inno Setup под Wine; пакеты Debian/Ubuntu: `make mingw-w64 wine`; префикс по умолчанию `$HOME/.wine-purecore`, переопределяется `WINEPREFIX`/`ISCC`):
 
 ```sh
 ./build_installer.sh

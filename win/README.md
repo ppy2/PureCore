@@ -24,6 +24,11 @@ and installer with one script from the repository root:
 ./build_win.sh
 ```
 
+Required packages on Debian/Ubuntu: `make mingw-w64 wine`; the ASIO SDK headers
+are vendored in `win/asio/sdk/`. Install Inno Setup 6 into Wine (default
+`$HOME/.wine-purecore` or set `WINEPREFIX`/`ISCC`). On Windows, DLLs can be
+built with MinGW-w64/MSYS2 and the installer natively with Inno Setup 6.
+
 Or build the driver and installer separately:
 
 ```sh

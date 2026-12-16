@@ -100,7 +100,7 @@ Luckfox Pico Pro/Max поставляется с заводским тестов
 ## Windows-драйвер и инсталлятор
 
 User-mode ASIO-драйвер (`PureCoreASIO.dll`, x64 и x86) и инсталлятор Inno
-Setup собираются в Linux с MinGW-w64, Wine и Inno Setup 6:
+Setup собираются одним скриптом из корня репозитория:
 
 ```bash
 ./build_win.sh
@@ -109,6 +109,23 @@ Setup собираются в Linux с MinGW-w64, Wine и Inno Setup 6:
 Скрипт выполняет `make -C win/asio all` и `win/install/build_installer.sh` и
 создаёт `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` и
 `win/dist/PureCoreASIO-Setup-2.0.0.exe`.
+
+Зависимости в Debian/Ubuntu:
+
+```bash
+sudo apt install make mingw-w64 wine
+```
+
+- MinGW-w64 даёт `x86_64-w64-mingw32-g++-posix` и
+  `i686-w64-mingw32-g++-posix`;
+- Wine нужен для запуска компилятора Inno Setup 6; установите Inno Setup 6 в
+  Wine-префикс и используйте стандартный `$HOME/.wine-purecore` либо задайте
+  `WINEPREFIX`/`ISCC`, например:
+  `WINEPREFIX=$HOME/.wine-purecore ISCC=$HOME/.wine-purecore/drive_c/InnoSetup6/ISCC.exe ./build_win.sh`;
+- заголовки ASIO SDK уже лежат в `win/asio/sdk/`, скачивать SDK не нужно;
+- в Windows DLL можно собрать через MinGW-w64/MSYS2, а инсталлятор — нативно
+  через Inno Setup 6 (`iscc win\install\PureCoreASIO.iss`), предварительно
+  положив DLL в `win/build/`; `build_win.sh` предназначен для Linux/WSL.
 
 ## Первый запуск и доступ к системе
 

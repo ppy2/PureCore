@@ -98,15 +98,33 @@ PureCore firmware to the onboard SPI NAND.
 ## Windows driver and installer
 
 The user-mode ASIO driver (`PureCoreASIO.dll`, x64 and x86) and the Inno Setup
-installer are built on Linux with MinGW-w64, Wine and Inno Setup 6:
+installer are built with one script from the repository root:
 
 ```bash
 ./build_win.sh
 ```
 
-This runs `make -C win/asio all` and `win/install/build_installer.sh`, producing
-`win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` and
+The script runs `make -C win/asio all` and `win/install/build_installer.sh`,
+producing `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` and
 `win/dist/PureCoreASIO-Setup-2.0.0.exe`.
+
+Dependencies on Debian/Ubuntu:
+
+```bash
+sudo apt install make mingw-w64 wine
+```
+
+- MinGW-w64 provides `x86_64-w64-mingw32-g++-posix` and
+  `i686-w64-mingw32-g++-posix`;
+- Wine is used to run the Inno Setup 6 compiler; install Inno Setup 6 into the
+  Wine prefix and either use the default `$HOME/.wine-purecore` or set
+  `WINEPREFIX`/`ISCC` explicitly, e.g.
+  `WINEPREFIX=$HOME/.wine-purecore ISCC=$HOME/.wine-purecore/drive_c/InnoSetup6/ISCC.exe ./build_win.sh`;
+- the ASIO SDK headers are already vendored in `win/asio/sdk/`, so no SDK
+  download is needed;
+- on Windows, the DLLs can be built with MinGW-w64/MSYS2 and the installer
+  natively with Inno Setup 6 (`iscc win\install\PureCoreASIO.iss`) after
+  placing the DLLs in `win/build/`; `build_win.sh` is for Linux/WSL.
 
 ## First start and system access
 
