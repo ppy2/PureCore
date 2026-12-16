@@ -1,3 +1,11 @@
+PureCore original source code and documentation are licensed under the MIT
+License below, unless a file or directory carries its own license notice.
+Third-party components retain their original licenses and are NOT covered by
+MIT. See THIRD_PARTY_LICENSES.md and the LICENSES/ directory for details:
+Linux kernel patches are GPL-2.0; Buildroot is GPL-2.0-or-later with exceptions;
+the Windows ASIO driver (win/asio, excluding the vendored SDK) is
+GPL-3.0-or-later; the Steinberg ASIO SDK is used under its GPLv3 option.
+
 MIT License
 
 Copyright (c) 2025 PureCore Project

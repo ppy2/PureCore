@@ -30,8 +30,8 @@ open-source Buildroot scripts and standard USB audio classes.
   external 45.1584/49.152 MHz clocking is an optional upgrade selected by one
   jumper.
 - **Verified stability** — long DSD512 sessions, zero XRUNs.
-- **Open source (MIT)** — reproducible Buildroot firmware and documented
-  protocol.
+- **Open source** — MIT for PureCore code (third-party components keep
+  their own licenses; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)).
 
 **Good to know:** native DSD on Windows requires PureCore ASIO; WASAPI is
 PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously.
@@ -104,4 +104,8 @@ next to each English document.
 Special thanks to Vladimir Aleev (https://github.com/aleev/ale-linux-rv1106)
 for the initial idea and I2S implementation on RV1106.
 
-MIT — see [`LICENSE`](LICENSE).
+PureCore original code is MIT — see [`LICENSE`](LICENSE).
+The Windows ASIO driver (`win/asio`, excluding the vendored SDK) is GPL-3.0-or-later;
+the Linux kernel patches are GPL-2.0; Buildroot and firmware components keep their own
+licenses; the Steinberg ASIO SDK is used under its GPLv3 option. See
+[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and [`LICENSES/`](LICENSES/).

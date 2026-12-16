@@ -31,8 +31,8 @@ PCM до 768 кГц и native DSD64–512 с побитовой точность
   тактирование 45.1584/49.152 МГц — необязательное улучшение, выбираемое
   одним джампером.
 - **Проверенная стабильность** — длительные сессии DSD512, ноль XRUN.
-- **Открытый исходный код (MIT)** — воспроизводимая прошивка Buildroot и
-  задокументированный протокол.
+- **Открытый исходный код** — MIT для кода PureCore (сторонние компоненты
+  сохраняют свои лицензии; см. [`THIRD_PARTY_LICENSES.ru.md`](THIRD_PARTY_LICENSES.ru.md)).
 
 **Полезно знать:** native DSD в Windows требует PureCore ASIO; WASAPI работает
 только с PCM. WASAPI и ASIO не могут одновременно передавать звук на I2S.
@@ -106,4 +106,8 @@ external реализован и задокументирован; провер�
 Особая благодарность Владимиру Алееву (https://github.com/aleev/ale-linux-rv1106)
 за первоначальную идею и реализацию I2S на RV1106.
 
-MIT — см. [`LICENSE`](LICENSE).
+Собственный код PureCore — MIT, см. [`LICENSE`](LICENSE).
+Windows ASIO-драйвер (`win/asio` без вендорного SDK) — GPL-3.0-or-later;
+патчи ядра Linux — GPL-2.0; Buildroot и компоненты прошивки сохраняют свои
+лицензии; Steinberg ASIO SDK используется по варианту GPLv3. См.
+[`THIRD_PARTY_LICENSES.ru.md`](THIRD_PARTY_LICENSES.ru.md) и [`LICENSES/`](LICENSES/).

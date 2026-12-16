@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "device.h"
 #include <winusb.h>
 #include <setupapi.h>

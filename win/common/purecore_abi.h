@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * PureCore WinUSB ASIO - shared user-mode ABI.
  *

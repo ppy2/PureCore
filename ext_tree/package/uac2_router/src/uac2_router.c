@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * PureCore Auto Router: UAC2 / Raw Vendor → I2S
  *

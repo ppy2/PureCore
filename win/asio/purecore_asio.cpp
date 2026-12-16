@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "purecore_asio.h"
 #include "dsd_pack.h"
 

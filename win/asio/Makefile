@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 CXX64 = x86_64-w64-mingw32-g++-posix
 CXX32 = i686-w64-mingw32-g++-posix
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0601 -DWIN32_LEAN_AND_MEAN

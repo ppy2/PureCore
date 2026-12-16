@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Simulated PureCore device for PureCoreASIO tests (Wine/Linux or Windows).
 // Compile instead of win_device.cpp with -DPURECORE_MOCK into the test DLL.
 

@@ -24,6 +24,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+LicenseFile=..\..\LICENSES\GPL-3.0-or-later.txt
 OutputDir=..\dist
 OutputBaseFilename=PureCoreASIO-Setup-{#MyAppVersion}
 Compression=lzma2
@@ -45,6 +46,8 @@ Source: "..\build\PureCoreASIO.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\PureCoreASIO32.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\..\LICENSES\GPL-3.0-or-later.txt"; DestDir: "{app}"; DestName: "GPL-3.0-or-later.txt"; Flags: ignoreversion
+Source: "..\..\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_LICENSES.md"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Uninstall PureCore ASIO"; Filename: "{uninstallexe}"
