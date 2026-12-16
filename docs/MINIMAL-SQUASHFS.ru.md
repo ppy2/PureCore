@@ -69,8 +69,11 @@ SocToolKit / `upgrade_tool`, см. `docs/BUILD.ru.md`).
 ### Загрузочное окружение
 
 `post-image-minimal-squashfs.sh` записывает в fast-boot `env.img` параметры
-`quiet loglevel=0 fastboot` и пересоздаёт SquashFS без `www-data`, сетевых
-каталогов и логов.
+`quiet loglevel=0 fastboot snd_soc_core.prealloc_buffer_size_kbytes=1024
+coherent_pool=2M` и пересоздаёт SquashFS без `www-data`, сетевых каталогов и
+логов. Параметры `coherent_pool=2M` и `prealloc_buffer_size_kbytes=1024` нужны
+для coherent DMA-буферов ALSA/I2S: минимальный U-Boot `bootargs` перекрывает
+`chosen bootargs` из DTS.
 
 ## Важные ограничения SquashFS
 
@@ -91,8 +94,8 @@ SocToolKit / `upgrade_tool`, см. `docs/BUILD.ru.md`).
 Минимальная SquashFS-прошивка успешно собирается. Полученные образы:
 
 - `boot.img` SHA-256: `acfbf8e31443a7d13402bbe3f3608efc2f8209abbe5ca22a7a3963737474a867`
-- `rootfs.img` SHA-256: `62df02c0d2d18830fad0c84084698712591781cea004a3f4fc053424ec770ba1`
-- `env.img` SHA-256: `9cf925b6e95e79292f35d350a5f4f87f99ec064f973b67f4a4def280fa05ab09`
+- `rootfs.img` SHA-256: `eebd9f16e245c2db83773726a5c6376dd216c8bec973a4595a1c179756dbf0e7`
+- `env.img` SHA-256: `c6cfcff3c767b903bfdd77af2800a0601bfa61b8cf19674274f09225270a11c7`
 
 Проверка на железе (PCM/DSD, UART-консоль, загрузка SquashFS) пока не
 проводилась; считать образы проверенными для изделия до теста на SBC нельзя.

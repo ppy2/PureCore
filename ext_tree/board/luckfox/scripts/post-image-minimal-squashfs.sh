@@ -25,7 +25,7 @@ fi
 ENV_FILE="$BINARIES_DIR/uboot-env-optimized.txt"
 cat > "$ENV_FILE" << 'EOF'
 mtdparts=spi-nand0:262144(env),262144@262144(idblock),524288(uboot),4194304(boot),125829120(rootfs)
-bootargs=root=/dev/mtdblock4 rootfstype=squashfs ro rootwait console=ttyS0,115200n8 noinitrd init=/linuxrc quiet loglevel=0 fastboot loglevel=0 consolelevel=0 printk.time=0
+bootargs=root=/dev/mtdblock4 rootfstype=squashfs ro rootwait console=ttyS0,115200n8 noinitrd init=/linuxrc quiet loglevel=0 fastboot loglevel=0 consolelevel=0 printk.time=0 snd_soc_core.prealloc_buffer_size_kbytes=1024 coherent_pool=2M
 bootdelay=0
 bootcmd=mtd read boot 0x00008000 0 0x360000; mtd read boot 0x00c00000 0x003C0000 0x12000; bootz 0x00008000 - 0x00c00000
 EOF
