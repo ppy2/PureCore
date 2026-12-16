@@ -5,7 +5,7 @@ apt-get install -y git rsync build-essential cmake device-tree-compiler bc binut
 git config --global http.version HTTP/1.1
 git config --global http.postBuffer 157286400
 cd buildroot
-rm -rf output/target output/build/busybox-* ; find output/ -name ".stamp_target_installed" -delete ; rm -f output/build/host-gcc-final-*/.stamp_host_installed
+rm -rf output/target output/build/busybox-* output/build/uac2_router-* ; find output/ -name ".stamp_target_installed" -delete ; rm -f output/build/host-gcc-final-*/.stamp_host_installed
 make BR2_EXTERNAL=../ext_tree luckfox_pico_max_extremely_minimal_squashfs_defconfig
 export FORCE_UNSAFE_CONFIGURE=1
 export LIBCLANG_PATH=/usr/lib/llvm-14/lib

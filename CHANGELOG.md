@@ -29,6 +29,10 @@
   LED/RTC/PWM/MMC/UBIFS/USB-host/NPU/DMA-BUF extras), 4.9 MiB SquashFS rootfs
   without SSH/network packages/logs, minimal BusyBox; staged and validated on
   hardware for PCM/DSD playback. See `docs/EXTREMELY-MINIMAL-SQUASHFS.md`.
+- `uac2_router`: vendor Raw/ASIO now has priority over UAC2/WASAPI. While an
+  ASIO stream is active, brief Windows system sounds (WASAPI) no longer switch
+  the I2S path; UAC2 is selected only when no Raw stream is active or after Raw
+  stops.
 
 ## 2.0.0 — 2026-12-16
 

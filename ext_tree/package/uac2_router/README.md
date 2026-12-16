@@ -12,6 +12,7 @@ Router for transferring audio from USB UAC2 Gadget to I2S, using the new sysfs i
 ✅ **Fixed 32-bit format** - as in the original PureCore
 ✅ **Static reading of format/channels** - once at initialization
 ✅ **Low latency** - no polling, events via netlink kobject_uevent
+✅ **Raw/ASIO priority** - brief WASAPI/UAC2 system sounds do not interrupt an active ASIO stream
 
 ### Became (sysfs uevent-based):
 - ✅ Uses `/sys/class/u_audio/uac_card*/`

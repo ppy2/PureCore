@@ -44,11 +44,15 @@ USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
   estimates the consumption rate and adjusts its timer (target ~5 ms, ≥2 ASIO
   blocks).
 - **Automatic routing**: `uac2_router` listens to `u_audio` uevents
-  (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function
-  itself (last ON wins). When the active card goes OFF while another card is
-  still streaming, the router returns to it; otherwise it stops I2S. For the
-  vendor raw card, sysfs `rate` stores the raw bitrate (DSD bitrate), which
-  the router uses to select `DSD_U32_LE` / LRCK = bitrate/32.
+  (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function.
+  The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
+  stream is active, a short UAC2 system-sound session is ignored and does not
+  interrupt ASIO; UAC2 is selected only when no Raw stream is active (or after
+  Raw stops). When the active card goes OFF while another card is still
+  streaming, the router returns to the highest-priority one (Raw first);
+  otherwise it stops I2S. For the vendor raw card, sysfs `rate` stores the raw
+  bitrate (DSD bitrate), which the router uses to select `DSD_U32_LE` /
+  LRCK = bitrate/32.
 
 ## Clocking (v2.1)
 

@@ -19,7 +19,9 @@ The normal `master` firmware is unchanged; this is a separate variant.
 
 The audio path is unchanged: `uac2_router` still opens ALSA with
 `SND_PCM_ACCESS_RW_INTERLEAVED` and uses `snd_pcm_readi()`/`snd_pcm_writei()`
-(copy-user); no mmap transport was introduced.
+(copy-user); no mmap transport was introduced. Vendor Raw/ASIO has priority
+over UAC2/WASAPI, so brief Windows system sounds do not interrupt an active
+ASIO stream.
 
 ## Build
 
@@ -139,5 +141,9 @@ The Extremely Minimal firmware is built and validated on the SBC: **PCM and
 DSD playback work**, including the final networkless stage. Generated images:
 
 - `boot.img` SHA-256: `a270b5e0dc2b2a1a8fdd5dd0b00208214c7a178be8e8353f303400b559096a8b`
-- `rootfs.img` SHA-256: `71c32f411a5f888bd4fd612cc0b7880c06a5dada5535b524afad36c96ee4a142`
+- `rootfs.img` SHA-256: `3eee9b711c988f37f1246954167398337120d54dee29c9082192deea2196afbb`
 - `env.img` SHA-256: `c6cfcff3c767b903bfdd77af2800a0601bfa61b8cf19674274f09225270a11c7`
+
+The current rootfs build also includes the ASIO-priority arbitration change in
+`uac2_router`; confirm it on hardware with Windows system sounds during ASIO
+playback.

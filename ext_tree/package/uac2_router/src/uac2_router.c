@@ -12,6 +12,11 @@
  * PCM up to 768 kHz and native DSD64–DSD512 are supported exactly as in
  * the original single-function UAC2 router.
  *
+ * Arbitration: the vendor Raw/ASIO stream has priority over WASAPI/UAC2.
+ * While an ASIO stream is active, short UAC2 system-sound sessions are
+ * acknowledged but do not switch the I2S path; UAC2 is selected only when no
+ * Raw stream is active (or after the Raw stream stops).
+ *
  * Architecture: single thread, netlink uevents + non-blocking ALSA
  * capture polled together, blocking I2S playback writes.
  */
@@ -214,16 +219,52 @@ static void mark_card_streaming(int card, int on) {
     }
 }
 
+/* Identify the vendor Raw/ASIO ALSA card by its /proc/asound/cards name.
+ * The UAC2 card name contains "UAC2"; the vendor card contains "Raw". */
+static int card_is_raw(int card) {
+    FILE *fp = fopen("/proc/asound/cards", "r");
+    if (!fp)
+        return 0;
+    char line[256];
+    int result = 0;
+    while (fgets(line, sizeof(line), fp)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t')
+            ++p;
+        if (*p < '0' || *p > '9')
+            continue;
+        char *end = NULL;
+        long n = strtol(p, &end, 10);
+        if (end == p || n != card)
+            continue;
+        if (strstr(line, "Raw") || strstr(line, "PureCoreRaw"))
+            result = 1;
+        break;
+    }
+    fclose(fp);
+    return result;
+}
+
 static int pick_streaming_fallback(void) {
-    int best = -1;
-    unsigned long best_seq = 0;
+    int raw_best = -1;
+    unsigned long raw_seq = 0;
+    int any_best = -1;
+    unsigned long any_seq = 0;
     for (int i = 0; i < MAX_STREAM_CARDS; ++i) {
-        if (card_streaming[i] && (best < 0 || card_seq[i] > best_seq)) {
-            best = i;
-            best_seq = card_seq[i];
+        if (!card_streaming[i])
+            continue;
+        if (card_is_raw(i)) {
+            if (raw_best < 0 || card_seq[i] > raw_seq) {
+                raw_best = i;
+                raw_seq = card_seq[i];
+            }
+        }
+        if (any_best < 0 || card_seq[i] > any_seq) {
+            any_best = i;
+            any_seq = card_seq[i];
         }
     }
-    return best;
+    return raw_best >= 0 ? raw_best : any_best;
 }
 
 /* ── PCM setup ────────────────────────────────────────────────────── */
@@ -460,9 +501,9 @@ int main(void) {
                 }
             }
             if (pending_switch >= 0) {
-                int card = pending_switch;
+                int card = pick_streaming_fallback();
                 pending_switch = -1;
-                if (card < 0 || card >= MAX_STREAM_CARDS || !card_streaming[card])
+                if (card < 0)
                     continue;
                 unsigned int rate;
                 int fmt, ch;
@@ -541,9 +582,17 @@ int main(void) {
                     if (ev.stream_on == 1 && ev.out_dir) {
                         mark_card_streaming(ev.card, 1);
                         if (ev.card != active_card) {
-                            printf("\n[ROUTE] card %d ON (was %d) -> switching\n",
-                                   ev.card, active_card);
-                            pending_switch = ev.card;
+                            if (active_card >= 0 && card_is_raw(active_card) &&
+                                !card_is_raw(ev.card)) {
+                                printf("\n[ROUTE] card %d ON ignored (ASIO priority, active %d)\n",
+                                       ev.card, active_card);
+                                if (pending_switch == ev.card)
+                                    pending_switch = -1;
+                            } else {
+                                printf("\n[ROUTE] card %d ON (was %d) -> switching\n",
+                                       ev.card, active_card);
+                                pending_switch = ev.card;
+                            }
                         } else {
                             need_reconfigure = 1;
                         }

@@ -20,7 +20,9 @@ USB → I2S/DSD. Он собран и проверен на железе пос�
 
 Аудиотракт не изменён: `uac2_router` по-прежнему открывает ALSA с
 `SND_PCM_ACCESS_RW_INTERLEAVED` и использует `snd_pcm_readi()`/`snd_pcm_writei()`
-(copy-user); mmap-транспорт не вносился.
+(copy-user); mmap-транспорт не вносился. Приоритет у vendor Raw/ASIO перед
+UAC2/WASAPI, поэтому короткие системные звуки Windows не прерывают активный
+поток ASIO.
 
 ## Сборка
 
@@ -141,5 +143,9 @@ SquashFS без `www-data`, сетевых каталогов и логов.
 воспроизводятся**, включая финальный этап без сети. Полученные образы:
 
 - `boot.img` SHA-256: `a270b5e0dc2b2a1a8fdd5dd0b00208214c7a178be8e8353f303400b559096a8b`
-- `rootfs.img` SHA-256: `71c32f411a5f888bd4fd612cc0b7880c06a5dada5535b524afad36c96ee4a142`
+- `rootfs.img` SHA-256: `3eee9b711c988f37f1246954167398337120d54dee29c9082192deea2196afbb`
 - `env.img` SHA-256: `c6cfcff3c767b903bfdd77af2800a0601bfa61b8cf19674274f09225270a11c7`
+
+Текущая сборка rootfs также включает приоритет ASIO в арбитраже
+`uac2_router`; проверить на железе системными звуками Windows во время
+воспроизведения ASIO.

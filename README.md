@@ -23,7 +23,8 @@ open-source Buildroot scripts and standard USB audio classes.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
-  output; the last active stream wins.
+  output; vendor/ASIO has priority, so brief Windows system sounds routed via
+  WASAPI do not interrupt an active ASIO stream.
 - **Closed-loop pacing** — device queue telemetry keeps PC and I2S in sync.
 - **Optional external MCLK** — the internal PLL already sounds excellent;
   external 45.1584/49.152 MHz clocking is an optional upgrade selected by one
