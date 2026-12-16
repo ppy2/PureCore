@@ -22,9 +22,12 @@
 - Added Russian-language documentation copies (`*.ru.md`) alongside the
   English originals.
 - Added `docs/EXTERNAL-MCLK.md` with the LuckFox Pico MAX pin table
-  (GPIO4_C0/pin 31 jumper, GPIO4_C1/pin 32 spare, GPIO2_A2/pin 26 MCLK,
-  GPIO1_D1/pin 20 MCLK_SEL), jumper wiring, clock requirements and
+  (jumper GPIO4_C0/pin 31, spare GPIO4_C1/pin 32, MCLK GPIO2_A2/pin 26,
+  MCLK_SEL GPIO1_D1/pin 20), jumper wiring, clock requirements and
   verification commands.
+- Added the `minimal-squashfs` variant: networkless trimmed kernel (no
+  Ethernet/IP stack, no kernel logging), SquashFS rootfs without SSH/network
+  packages, no `/tmp` logs; see `docs/MINIMAL-SQUASHFS.md`.
 
 ## 2.0.0 — 2026-12-16
 

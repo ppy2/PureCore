@@ -26,7 +26,9 @@ rm -f $TARGET_DIR/etc/init.d/*seedrng
 #rm -f $TARGET_DIR/etc/init.d/*mdev
 rm -f -r $TARGET_DIR/etc/alsa
 #sed -i "s/console::respawn/#console::respawn/g" $TARGET_DIR/etc/inittab
-sed -i "s/#PermitRootLogin prohibit-password/PermitRootLogin yes/g" $TARGET_DIR/etc/ssh/sshd_config
+if [ -f "$TARGET_DIR/etc/ssh/sshd_config" ]; then
+    sed -i "s/#PermitRootLogin prohibit-password/PermitRootLogin yes/g" "$TARGET_DIR/etc/ssh/sshd_config"
+fi
 
 # Remove GDB Python helper files (they prevent buildroot's strip from working)
 find $TARGET_DIR -name "*-gdb.py" -delete
