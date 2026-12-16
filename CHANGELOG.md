@@ -25,8 +25,7 @@
   (jumper GPIO4_C0/pin 31, spare GPIO4_C1/pin 32, MCLK GPIO2_A2/pin 26,
   MCLK_SEL GPIO1_D1/pin 20), jumper wiring, clock requirements and
   verification commands.
-- Added the **Extremely Minimal** networkless SquashFS variant (branch
-  `minimal-squashfs`): trimmed kernel (no Ethernet/IP stack, no logging, no
+- Added the **Extremely Minimal** networkless SquashFS variant: trimmed kernel (no Ethernet/IP stack, no logging, no
   LED/RTC/PWM/MMC/UBIFS/USB-host/NPU/DMA-BUF extras), 4.9 MiB SquashFS rootfs
   without SSH/network packages/logs, minimal BusyBox; staged and validated on
   hardware for PCM/DSD playback. See `docs/EXTREMELY-MINIMAL-SQUASHFS.md`.

@@ -2,10 +2,11 @@
 
 > Русская версия: [EXTREMELY-MINIMAL-SQUASHFS.ru.md](EXTREMELY-MINIMAL-SQUASHFS.ru.md)
 
-The `minimal-squashfs` branch contains the **Extremely Minimal** PureCore
-firmware — an aggressively trimmed build for dedicated USB → I2S/DSD playback.
-It was produced and hardware-validated in consecutive stages, with network and
-SSH removed last:
+All firmware variants are built from the single universal branch with dedicated
+scripts. The repository contains the **Extremely Minimal** PureCore firmware —
+an aggressively trimmed build for dedicated USB → I2S/DSD playback. It was
+produced and hardware-validated in consecutive stages, with network and SSH
+removed last:
 
 - read-only SquashFS root filesystem (LZ4, 128K blocks), about **4.9 MiB**;
 - no Ethernet/WLAN/IP stack and no network services; no SSH, Dropbear,
