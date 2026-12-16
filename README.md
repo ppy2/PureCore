@@ -9,10 +9,9 @@ high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to 768 kHz and
 native DSD64–512 with bit-accurate output — without an FPGA/DSP board, without
 proprietary USB-bridge firmware, and without any proprietary driver on Linux.
 
-**Why reproduce it?** One cheap board, a standard Linux kernel, open-source
-Buildroot scripts and standard USB audio classes. The result is a compact,
-clean, driver-friendly Hi-End bridge that is genuinely buildable and
-reproducible.
+The result is a compact, clean, driver-friendly Hi-End bridge made from
+commonly available parts: a small Linux board, the standard kernel,
+open-source Buildroot scripts and standard USB audio classes.
 
 ## Features
 
