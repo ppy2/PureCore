@@ -4,7 +4,7 @@
 case "$1" in
   start)
     echo "Starting uac2_router..."
-    /usr/bin/uac2_router >>/tmp/uac2_router.log 2>&1 &
+    /usr/bin/uac2_router >/dev/null 2>&1 &
     ;;
   stop)
     echo "Stopping uac2_router..."

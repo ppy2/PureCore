@@ -39,7 +39,7 @@
 - 48k-family native DSD rates in UAC2 alt setting 2
   (`linux_rv1106_dsd48_alt2.patch`).
 - `uac2_router`: automatic UAC2/vendor source arbitration to I2S/DSD, batched
-  ALSA RW transport at high LRCK, log redirection to `/tmp/uac2_router.log`.
+  ALSA RW transport at high LRCK; no `/tmp` log file is written.
 - Init scripts updated (`S98uac2`, `S99uac2_router`); English build/config
   comments documented in `docs/`.
 

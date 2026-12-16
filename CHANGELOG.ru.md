@@ -40,8 +40,7 @@
 - Частоты native DSD 48k-семейства в UAC2 alt setting 2
   (`linux_rv1106_dsd48_alt2.patch`).
 - `uac2_router`: автоматический арбитраж UAC2/vendor → I2S/DSD, батчевый
-  ALSA RW-транспорт на высоком LRCK, перенаправление лога в
-  `/tmp/uac2_router.log`.
+  ALSA RW-транспорт на высоком LRCK; запись лога в `/tmp` удалена.
 - Обновлены init-скрипты (`S98uac2`, `S99uac2_router`); комментарии сборки и
   конфигурации на английском задокументированы в `docs/`.
 
