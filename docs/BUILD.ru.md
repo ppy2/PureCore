@@ -97,6 +97,19 @@ Luckfox Pico Pro/Max поставляется с заводским тестов
 - При прошивке убедитесь, что устройство в режиме Mask ROM (кнопка BOOT
   удерживается).
 
+## Windows-драйвер и инсталлятор
+
+User-mode ASIO-драйвер (`PureCoreASIO.dll`, x64 и x86) и инсталлятор Inno
+Setup собираются в Linux с MinGW-w64, Wine и Inno Setup 6:
+
+```bash
+./build_win.sh
+```
+
+Скрипт выполняет `make -C win/asio all` и `win/install/build_installer.sh` и
+создаёт `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` и
+`win/dist/PureCoreASIO-Setup-2.0.0.exe`.
+
 ## Первый запуск и доступ к системе
 
 После прошивки устройство доступно по SSH для разработки и отладки:

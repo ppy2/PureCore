@@ -95,6 +95,19 @@ PureCore firmware to the onboard SPI NAND.
 - It contains the kernel, device tree and rootfs for NAND flash boot.
 - Ensure the device is in Mask ROM mode (BOOT button held) when flashing.
 
+## Windows driver and installer
+
+The user-mode ASIO driver (`PureCoreASIO.dll`, x64 and x86) and the Inno Setup
+installer are built on Linux with MinGW-w64, Wine and Inno Setup 6:
+
+```bash
+./build_win.sh
+```
+
+This runs `make -C win/asio all` and `win/install/build_installer.sh`, producing
+`win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` and
+`win/dist/PureCoreASIO-Setup-2.0.0.exe`.
+
 ## First start and system access
 
 After flashing, the device is accessible via SSH for development and debugging:

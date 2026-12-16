@@ -60,6 +60,9 @@ Architecture and design details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 `upgrade_tool` (Linux). Full build, flashing and first-start instructions are in
 [`docs/BUILD.md`](docs/BUILD.md).
 
+**Windows driver and installer:** `./build_win.sh` builds `PureCoreASIO.dll`
+(x64/x86) and `PureCoreASIO-Setup-2.0.0.exe` (see [`win/README.md`](win/README.md)).
+
 After flashing the default access is:
 
 ```bash

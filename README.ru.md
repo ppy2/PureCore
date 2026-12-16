@@ -61,6 +61,10 @@ Windows / Linux хост → композитный USB-гаджет (UAC2 + ven
 (Windows) или `upgrade_tool` (Linux). Полные инструкции по сборке, прошивке и
 первому запуску — в [`docs/BUILD.ru.md`](docs/BUILD.ru.md).
 
+**Windows-драйвер и инсталлятор:** `./build_win.sh` собирает
+`PureCoreASIO.dll` (x64/x86) и `PureCoreASIO-Setup-2.0.0.exe` (см.
+[`win/README.ru.md`](win/README.ru.md)).
+
 После прошивки доступ по умолчанию:
 
 ```bash

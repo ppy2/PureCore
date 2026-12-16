@@ -16,10 +16,18 @@ vendor-интерфейс композитного гаджета RV1106 (`VID_1
 ## Сборка
 
 В Linux с MinGW-w64 (`x86_64-w64-mingw32-g++-posix`,
-`i686-w64-mingw32-g++-posix`):
+`i686-w64-mingw32-g++-posix`), Wine и Inno Setup 6 драйвер и инсталлятор
+собираются одним скриптом из корня репозитория:
+
+```sh
+./build_win.sh
+```
+
+Или по отдельности:
 
 ```sh
 make -C win/asio all tests
+sh win/install/build_installer.sh
 ```
 
 Результаты в `win/build/`:

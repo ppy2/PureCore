@@ -17,10 +17,18 @@ user-mode driver; WASAPI through stock UAC2 needs no custom driver):
 ## Build
 
 On Linux with MinGW-w64 (`x86_64-w64-mingw32-g++-posix`,
-`i686-w64-mingw32-g++-posix`):
+`i686-w64-mingw32-g++-posix`), Wine and Inno Setup 6, build both the driver
+and installer with one script from the repository root:
+
+```sh
+./build_win.sh
+```
+
+Or build the driver and installer separately:
 
 ```sh
 make -C win/asio all tests
+sh win/install/build_installer.sh
 ```
 
 Outputs in `win/build/`:
