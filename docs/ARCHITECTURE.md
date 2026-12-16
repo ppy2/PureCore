@@ -24,7 +24,7 @@ USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
 
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
   project, preserving PCM rates 44.1–768 kHz. Handled by stock `usbaudio2.sys`
-  (WASAPI), without our kernel driver.
+  (WASAPI), with no custom driver required (stock Windows driver).
 - **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
   streaming; bulk OUT (audio) + bulk IN (status). Implemented by the kernel
   gadget function `f_vendor.c` (patch `linux_rv1106_composite.patch`); it uses

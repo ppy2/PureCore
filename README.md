@@ -6,19 +6,20 @@
 
 Embedded Linux system for Luckfox Pico PRO/MAX (RV1106) that turns the board
 into a high-resolution USB audio bridge to I2S/DSD. Version 2.0 introduces a
-**composite USB device** with two functions, **driverless Windows ASIO** over
-in-box WinUSB, and **native DSD on Linux** through the standard ALSA USB audio
-driver.
+**composite USB device** with two functions: **driverless Windows WASAPI**
+through the stock UAC2 class, a **user-mode Windows ASIO driver**
+(`PureCoreASIO.dll`) over in-box WinUSB, and **native DSD on Linux** through
+the standard ALSA USB audio driver.
 
 - **USB ID:** `0x1209:0x2468` (pid.codes, "Hi-Resolution Audio Interface",
   owner PureCore, MIT). The old `152A:8852` is not used.
 - **Function A — UAC2 Audio:** stock `usbaudio2.sys` on Windows → WASAPI (PCM
-  44.1–768 kHz); stock `snd-usb-audio` on Linux → ALSA PCM and native
-  DSD64–512 via UAC2 alt setting 2 (`DSD_U32_BE`).
+  44.1–768 kHz), no custom driver required; stock `snd-usb-audio` on Linux →
+  ALSA PCM and native DSD64–512 via UAC2 alt setting 2 (`DSD_U32_BE`).
 - **Function B — vendor raw (`f_vendor`):** in-box WinUSB (MS OS 1.0
-  descriptors) → user-mode `PureCoreASIO.dll` → ASIO PCM S32_LE 44.1–768 kHz
-  + native DSD64–512. No Windows kernel driver, no driver signing and no
-  `testsigning` are required.
+  descriptors) → **our user-mode ASIO driver** `PureCoreASIO.dll` → ASIO PCM
+  S32_LE 44.1–768 kHz + native DSD64–512. Windows ASIO requires this user-mode
+  driver, but no kernel-mode driver, driver signing or `testsigning` is needed.
 
 ## What's new in 2.1
 
@@ -86,9 +87,11 @@ driver reads the GPIO4_C0 jumper at probe time and reports the active source in
 
 **Features:**
 
-- Driverless Windows WASAPI PCM through the standard USB Audio 2.0 class.
-- Windows ASIO PCM and native DSD64–512 without a kernel-mode driver or test
-  signing.
+- Driverless Windows WASAPI PCM through the standard USB Audio 2.0 class
+  (`usbaudio2.sys`; no custom driver).
+- Windows ASIO PCM and native DSD64–512 through our user-mode
+  `PureCoreASIO.dll` ASIO driver over in-box WinUSB, without a kernel-mode
+  driver or test signing.
 - Linux native DSD via UAC2 alt setting 2 and the `snd-usb-audio` quirk.
 - Automatic source routing between UAC2/WASAPI and vendor/ASIO streams to
   I2S/DSD; only one source is active at a time.

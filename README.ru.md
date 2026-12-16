@@ -6,19 +6,21 @@
 
 Встроенная Linux-система для Luckfox Pico PRO/MAX (RV1106), превращающая
 плату в мост USB → I2S/DSD высокого разрешения. Версия 2.0 представила
-**композитное USB-устройство** с двумя функциями, **драйверless Windows ASIO**
-через штатный WinUSB и **native DSD в Linux** через стандартный драйвер ALSA
-USB-аудио.
+**композитное USB-устройство** с двумя функциями: **Windows WASAPI без
+собственного драйвера** через стандартный класс UAC2, **user-mode
+ASIO-драйвер Windows** (`PureCoreASIO.dll`) поверх штатного WinUSB и
+**native DSD в Linux** через стандартный драйвер ALSA USB-аудио.
 
 - **USB ID:** `0x1209:0x2468` (pid.codes, "Hi-Resolution Audio Interface",
   владелец PureCore, MIT). Старый `152A:8852` не используется.
 - **Функция A — UAC2 Audio:** штатный `usbaudio2.sys` в Windows → WASAPI (PCM
-  44.1–768 кГц); штатный `snd-usb-audio` в Linux → ALSA PCM и native
-  DSD64–512 через альтсеттинг 2 UAC2 (`DSD_U32_BE`).
+  44.1–768 кГц), собственный драйвер не требуется; штатный `snd-usb-audio` в
+  Linux → ALSA PCM и native DSD64–512 через альтсеттинг 2 UAC2 (`DSD_U32_BE`).
 - **Функция B — vendor raw (`f_vendor`):** штатный WinUSB (дескрипторы MS OS
-  1.0) → user-mode `PureCoreASIO.dll` → ASIO PCM S32_LE 44.1–768 кГц
-  + native DSD64–512. Драйвер ядра Windows, подпись драйвера и
-  `testsigning` не требуются.
+  1.0) → **наш user-mode ASIO-драйвер** `PureCoreASIO.dll` → ASIO PCM S32_LE
+  44.1–768 кГц + native DSD64–512. Для ASIO в Windows требуется этот
+  user-mode драйвер, но драйвер ядра, подпись драйвера и `testsigning` не
+  нужны.
 
 ## Что нового в 2.1
 
@@ -89,8 +91,10 @@ USB-аудио.
 
 **Возможности:**
 
-- Windows WASAPI PCM без драйвера через стандартный класс USB Audio 2.0.
-- Windows ASIO PCM и native DSD64–512 без драйвера ядра и test signing.
+- Windows WASAPI PCM без собственного драйвера через стандартный класс USB
+  Audio 2.0 (`usbaudio2.sys`).
+- Windows ASIO PCM и native DSD64–512 через наш user-mode ASIO-драйвер
+  `PureCoreASIO.dll` поверх штатного WinUSB, без драйвера ядра и test signing.
 - Linux native DSD через UAC2 alt2 и quirk `snd-usb-audio`.
 - Автоматическая маршрутизация между потоками UAC2/WASAPI и vendor/ASIO на
   I2S/DSD; одновременно активен только один источник.

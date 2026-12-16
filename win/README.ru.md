@@ -2,9 +2,9 @@
 
 > English version: [README.md](README.md)
 
-`PureCoreASIO.dll` предоставляет vendor-интерфейс композитного гаджета RV1106
-(`VID_1209:PID_2468`, `MI_02`) как ASIO-драйвер без драйвера ядра и без test
-signing:
+`PureCoreASIO.dll` — наш **user-mode ASIO-драйвер**: он предоставляет
+vendor-интерфейс композитного гаджета RV1106 (`VID_1209:PID_2468`, `MI_02`)
+как ASIO-устройство без kernel-mode драйвера и без test signing:
 
 - Устройство: штатный Windows `winusb.sys`, автоматически привязываемый через
   расширенные дескрипторы MS OS гаджета (`DeviceInterfaceGUID`).

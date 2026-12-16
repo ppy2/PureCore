@@ -2,9 +2,10 @@
 
 > Русская версия: [README.ru.md](README.ru.md)
 
-`PureCoreASIO.dll` exposes the RV1106 composite gadget's vendor interface
-(`VID_1209:PID_2468`, `MI_02`) as an ASIO driver without any kernel-mode
-driver or test signing:
+`PureCoreASIO.dll` is our **user-mode ASIO driver**: it exposes the RV1106
+composite gadget's vendor interface (`VID_1209:PID_2468`, `MI_02`) as an ASIO
+device without any kernel-mode driver or test signing (Windows ASIO uses this
+user-mode driver; WASAPI through stock UAC2 needs no custom driver):
 
 - Device: Windows in-box `winusb.sys`, bound automatically through the
   gadget's MS OS extended descriptors (`DeviceInterfaceGUID`).

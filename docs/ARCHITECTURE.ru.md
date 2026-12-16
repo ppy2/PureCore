@@ -24,7 +24,7 @@ USB ID: `0x1209:0x2468` (pid.codes, PureCore). Композитное устро
 
 - **Функция A (UAC2)**: существующий `f_uac2` + патчи DSD из проекта PureCore,
   сохраняющие PCM-частоты 44.1–768 кГц. Обслуживается штатным `usbaudio2.sys`
-  (WASAPI), без нашего драйвера ядра.
+  (WASAPI), без нашего драйвера (штатный драйвер Windows).
 - **Функция B (vendor raw)**: интерфейс класса 0xFF, alt0 idle / alt1
   streaming; bulk OUT (аудио) + bulk IN (статус). Реализована функцией
   гаджета ядра `f_vendor.c` (патч `linux_rv1106_composite.patch`); использует
