@@ -17,6 +17,8 @@
   instead of requiring `i2s.conf` or a DTB swap.
 - Documentation notes that the default internal PLL mode provides excellent
   sound quality (widely noted by experts); external MCLK is optional.
+- Simplified the top-level README for end users; detailed build, flashing and
+  repository-layout instructions moved to `docs/BUILD.md`.
 - Added Russian-language documentation copies (`*.ru.md`) alongside the
   English originals.
 - Added `docs/EXTERNAL-MCLK.md` with the LuckFox Pico MAX pin table
