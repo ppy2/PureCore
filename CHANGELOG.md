@@ -58,7 +58,7 @@
 - Universal setup installer that detects active boot loaders (GRUB,
   grubby, kernelstub, systemd-boot, Raspberry Pi cmdline), prints warnings and
   requires explicit confirmation before modifying the kernel command line.
-- `purecore-linux-check.sh` verification helper.
+- Built-in `check` mode in the self-contained `purecore-linux-setup.sh` script.
 
 ### Documentation
 

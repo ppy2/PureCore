@@ -27,6 +27,10 @@ DSD64–512** через альтсеттинг 2 (RAW_DATA) без:
 
 ### Универсальный установщик (рекомендуется)
 
+`purecore-linux-setup.sh` — один самодостаточный POSIX-shell скрипт:
+`install`, `uninstall` и `check` встроены; дополнительные файлы и загрузки не
+нужны.
+
 ```bash
 sudo sh linux/tools/purecore-linux-setup.sh install
 # предпросмотр плана без изменений:
@@ -130,7 +134,7 @@ Format: DSD_U32_BE
 Также выполните:
 
 ```bash
-sudo linux/tools/purecore-linux-check.sh
+sh linux/tools/purecore-linux-setup.sh check
 ```
 
 Проверьте через `aplay` (ALSA должна принять формат; замените `/dev/zero` на

@@ -27,6 +27,10 @@ USB ID only for quirk lookup. Aliasing to vendor `152a` (Thesycon,
 
 ### Universal installer (recommended)
 
+`purecore-linux-setup.sh` is a single self-contained POSIX-shell script:
+`install`, `uninstall` and `check` are built in; no companion scripts or
+downloads are needed.
+
 ```bash
 sudo sh linux/tools/purecore-linux-setup.sh install
 # preview the plan without making changes:
@@ -130,7 +134,7 @@ Format: DSD_U32_BE
 Also run:
 
 ```bash
-sudo linux/tools/purecore-linux-check.sh
+sh linux/tools/purecore-linux-setup.sh check
 ```
 
 Test with `aplay` (ALSA must accept the format; replace `/dev/zero` with a real
