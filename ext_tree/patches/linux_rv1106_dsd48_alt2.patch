@@ -1,0 +1,51 @@
+--- a/drivers/usb/gadget/function/u_audio.c
++++ b/drivers/usb/gadget/function/u_audio.c
+@@ -677,7 +677,9 @@
+ 	actual_rate = srate;
+ 
+ 	if (audio_dev->as_out_alt == 2 &&
+-	    (srate == 88200 || srate == 176400 || srate == 352800 || srate == 705600)) {
++	    (srate == 88200 || srate == 96000 || srate == 176400 ||
++	     srate == 192000 || srate == 352800 || srate == 384000 ||
++	     srate == 705600 || srate == 768000)) {
+ 		/* Alt Setting 2 (native DSD): LRCK rate × 32 = DSD bit rate.
+ 		 * c_srates lists only LRCK rates — no need to verify bit rate there. */
+ 		actual_rate = srate * 32;
+@@ -729,8 +731,9 @@
+ 	int actual_rate = srate;
+ 	int old_rate;
+ 
+-	if (srate == 88200 || srate == 176400 ||
+-	    srate == 352800 || srate == 705600) {
++	if (srate == 88200 || srate == 96000 || srate == 176400 ||
++	    srate == 192000 || srate == 352800 || srate == 384000 ||
++	    srate == 705600 || srate == 768000) {
+ 		actual_rate = srate * 32;
+ 		dev_info(&audio_dev->gadget->dev,
+ 			"DSD recheck (Alt 2 active): %d Hz → %d Hz\n",
+@@ -977,8 +980,10 @@
+ 	if (!uac->raw_format_locked) {
+ 		int actual_rate = prm->srate;
+ 		if (audio_dev->as_out_alt == 2 &&
+-		    (prm->srate == 88200 || prm->srate == 176400 ||
+-		     prm->srate == 352800 || prm->srate == 705600))
++		    (prm->srate == 88200 || prm->srate == 96000 ||
++		     prm->srate == 176400 || prm->srate == 192000 ||
++		     prm->srate == 352800 || prm->srate == 384000 ||
++		     prm->srate == 705600 || prm->srate == 768000))
+ 			actual_rate = prm->srate * 32;
+ 		uac->current_rate = actual_rate;
+ 	}
+@@ -1147,8 +1152,10 @@
+ 	{
+ 		int actual_rate = prm->srate;
+ 		if (audio_dev->as_out_alt == 2 &&
+-		    (prm->srate == 88200 || prm->srate == 176400 ||
+-		     prm->srate == 352800 || prm->srate == 705600))
++		    (prm->srate == 88200 || prm->srate == 96000 ||
++		     prm->srate == 176400 || prm->srate == 192000 ||
++		     prm->srate == 352800 || prm->srate == 384000 ||
++		     prm->srate == 705600 || prm->srate == 768000))
+ 			actual_rate = prm->srate * 32;
+ 		uac->current_rate = actual_rate;
+ 	}

@@ -1,0 +1,28 @@
+--- a/drivers/usb/gadget/function/u_audio.c
++++ b/drivers/usb/gadget/function/u_audio.c
+@@ -92,6 +92,8 @@
+ 	int current_rate;
+ 	int current_format;
+ 	int current_channels;
++	/* Vendor raw function: keep SET_FORMAT raw_rate (DSD bitrate). */
++	bool raw_format_locked;
+ 
+ 	/* pre-calculated values for playback iso completion */
+ 	unsigned long long p_residue_mil;
+@@ -767,6 +769,7 @@
+ 	prm->srate = alsa_rate;
+ 	spin_unlock_irqrestore(&prm->lock, flags);
+ 
++	uac->raw_format_locked = true;
+ 	uac->current_rate = raw_rate;
+ 	uac->current_format = format;
+ 	uac->current_channels = channels;
+@@ -917,7 +920,7 @@
+ 	/* Update sysfs rate (format and channels are static - set in uac_pcm_open) */
+ 	/* DSD mode: convert PCM-equivalent LRCK rate to native DSD bit rate.
+ 	 * c_srates lists only LRCK rates — no c_srates check needed. */
+-	{
++	if (!uac->raw_format_locked) {
+ 		int actual_rate = prm->srate;
+ 		if (audio_dev->as_out_alt == 2 &&
+ 		    (prm->srate == 88200 || prm->srate == 176400 ||

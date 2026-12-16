@@ -1,71 +1,163 @@
-# PureCore - USB Hi-Resolution Audio Interface
+# PureCore 2.0 — USB Hi-Resolution Audio Interface
 
-Embedded Linux system for Luckfox Pico PRO/MAX (RV1106) that emulates hardware interface UAC2 to I2S.
+**Version:** 2.0.0
+
+Embedded Linux system for Luckfox Pico PRO/MAX (RV1106) that turns the board
+into a high-resolution USB audio bridge to I2S/DSD. Version 2.0 introduces a
+**composite USB device** with two functions, **driverless Windows ASIO** over
+in-box WinUSB, and **native DSD on Linux** through the standard ALSA USB audio
+driver.
+
+- **USB ID:** `0x1209:0x2468` (pid.codes, "Hi-Resolution Audio Interface",
+  owner PureCore, MIT). The old `152A:8852` is not used.
+- **Function A — UAC2 Audio:** stock `usbaudio2.sys` on Windows → WASAPI (PCM
+  44.1–768 kHz); stock `snd-usb-audio` on Linux → ALSA PCM and native
+  DSD64–512 via UAC2 alt setting 2 (`DSD_U32_BE`).
+- **Function B — vendor raw (`f_vendor`):** in-box WinUSB (MS OS 1.0
+  descriptors) → user-mode `PureCoreASIO.dll` → ASIO PCM S32_LE 44.1–768 kHz
+  + native DSD64–512. No Windows kernel driver, no driver signing and no
+  `testsigning` are required.
+
+## What's new in 2.0
+
+- Composite UAC2 + vendor raw USB gadget with automatic `uac2_router`
+  arbitration to the existing I2S/DSD path (last active source wins; fallback
+  when the active stream stops).
+- Windows: user-mode `PureCoreASIO.dll` over in-box `winusb.sys`; the vendor
+  interface (`MI_02`) is bound automatically through MS OS 1.0 descriptors.
+  ASIO supports PCM 44.1–768 kHz and native DSD64–512 in both 44.1 and 48
+  families.
+- Closed-loop ASIO pacing using `GET_STATUS` version 2 queue telemetry
+  (`frames_consumed`, `queued_frames`) — no host-only timer drift.
+- Linux host: native DSD through `snd-usb-audio` using the `quirk_alias`
+  workaround or a kernel quirk patch, plus a consent-gated boot-loader-aware
+  installer (`linux/tools/purecore-linux-setup.sh`).
+- Gadget-side 48k-family native DSD fix for UAC2 alt2
+  (`linux_rv1106_dsd48_alt2.patch`) and `uac2_router` batched RW transport
+  for stable long-duration DSD512 playback.
+- English documentation for an international audience; full architecture,
+  protocol and implementation plan in `docs/`.
 
 ## Hardware
-- **Target**: Rockchip RV1106 (ARM Cortex-A7)
-- **USB Mode**: Device/Gadget (USB->I2S audio bridge)
-- **Audio Output**: I2S DAC
-- **Max Sample Rate**: PCM 768 kHz/32-bit and DSD 512
-- **Clock Source**: Internal PLL clocking providing audiophile-grade timing quality comparable to high-end crystal oscillators
 
-## Precision Clocking
+- **Target:** Rockchip RV1106 (ARM Cortex-A7), Luckfox Pico PRO/MAX
+- **USB mode:** device/gadget (USB → I2S audio bridge)
+- **Audio output:** I2S DAC / DSD path (e.g. DSC2)
+- **Max sample rate:** PCM 768 kHz/32-bit and DSD512
+- **Clock source:** internal PLL clocking, providing high-quality audio
+  timing comparable to dedicated crystal oscillators
 
-The project utilizes the internal PLL of the processor for audio clock generation. This built-in PLL allows achieving sound quality at the level of quality hardware quartz generators, providing precise timing essential for high-resolution audio playback.
+## Precision clocking
 
-## System Access
+The project uses the RV1106 internal PLL for audio clock generation. This
+allows precise timing comparable to dedicated hardware crystal oscillators,
+which is essential for high-resolution audio playback.
 
-After flashing, device is accessible via SSH for development and debugging:
+## Supported modes
 
-- **IP Address**: 10.10.10.10
-- **Login**: root
-- **Password**: purefox
+| Host | Driver / transport | API | Formats | Status |
+|------|---------------------|-----|---------|--------|
+| Windows 10/11 | USB Audio 2.0 (in-box `usbaudio2.sys`) | WASAPI | PCM 44.1–768 kHz | Working |
+| Windows 10/11 | in-box WinUSB + user-mode `PureCoreASIO.dll` | ASIO | PCM 44.1–768 kHz + native DSD64–512 | Working |
+| Linux | `snd-usb-audio` (UAC2 alt2, quirk_alias / quirk patch) | ALSA | PCM + native DSD64–512 | Working |
+
+**Features:**
+
+- Driverless Windows WASAPI PCM through the standard USB Audio 2.0 class.
+- Windows ASIO PCM and native DSD64–512 without a kernel-mode driver or test
+  signing.
+- Linux native DSD via UAC2 alt setting 2 and the `snd-usb-audio` quirk.
+- Automatic source routing between UAC2/WASAPI and vendor/ASIO streams to
+  I2S/DSD; only one source is active at a time.
+- Closed-loop ASIO flow control based on device-side queue telemetry.
+
+**Limitations:**
+
+- On Windows, native DSD requires PureCore ASIO; WASAPI without the ASIO DLL
+  is PCM-only.
+- UAC2/WASAPI and vendor/ASIO cannot stream to I2S simultaneously.
+- 48k-family DSD over UAC2 alt2 requires the `linux_rv1106_dsd48_alt2.patch`
+  firmware patch included in this tree (rebuild and flash `boot.img`).
+- The vendor function is exclusive to one host application at a time.
+
+## System access
+
+After flashing, the device is accessible via SSH for development and
+debugging:
+
+- **IP address:** `10.10.10.10`
+- **Login:** `root`
+- **Password:** `purefox`
 
 ```bash
 ssh root@10.10.10.10
 # Password: purefox
 ```
 
-### Available Services
-- **SSH**: Remote shell access and file transfer
-- **uac2_router**: UAC2 to I2S audio routing daemon
-- **buffer_daemon**: Real-time buffer monitoring and feedback control
+### Available services
+
+- **SSH:** remote shell access and file transfer
+- **uac2_router:** USB audio → I2S router with automatic UAC2/vendor source
+  selection and feedback control
+- **buffer_daemon:** real-time buffer monitoring helper (legacy UAC2 mode)
+- **S98uac2 / S99uac2_router:** gadget setup and router startup scripts
 
 <img width="400" height="600" alt="image" src="https://github.com/user-attachments/assets/83a82f51-19bb-4a88-975b-d6e05b4e3b74" />
 
+## Repository layout
 
-**Supported Modes:**
+```
+buildroot/               Buildroot sources for Luckfox/RV1106
+ext_tree/                BR2_EXTERNAL: board/luckfox, configs, package, patches
+  board/luckfox/         rootfs overlay, init scripts (S98uac2, S99uac2_router)
+  configs/               luckfox_pico_max_defconfig, ..._squashfs_defconfig
+  package/               uac2_router, buffer_daemon
+  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, 48k alt2)
+drivers/                 f_vendor.c (source for the kernel patch)
+build_ubifs.sh           build SPI NAND image (UBIFS)
+build_squashfs.sh        build the squashfs variant
+docs/                    ARCHITECTURE.md, PLAN.md, PROTOCOL.md, images/
+win/                     Windows side: user-mode ASIO DLL, tests, tools, installer
+linux/                   Linux host: native-DSD quirk, modprobe config, check/setup scripts
+```
 
-| Mode | Driver | API | Formats | Status |
-|------|--------|-----|---------|--------|
-| **Without Drivers** | Windows USB Audio 2.0 (built-in) | WASAPI | PCM 44.1-768 kHz | ✅ Working |
-| **With custom Drivers** | libusbk (in dev) | WASAPI/ASIO | PCM + DSD64-512 | 🚧 In dev |
-| Linux Host | ALSA | ALSA | PCM + DSD64-512 | ✅ Working |
+## Building the firmware
 
-**Features:**
-- ✅ Works without driver installation (Windows 10+)
-- ✅ Standard WASAPI support for PCM
-- ✅ Linux native DSD via Alt Setting 2 (kernel quirk: QUIRK_FLAG_DSD_RAW)
-- ✅ Thesycon ASIO DSD support
-- 🚧 Volume controls enabled (PCM compatible)
-- ✅ Universal compatibility across all platforms
+Requirements and commands follow the original PureCore build. The scripts
+`build_ubifs.sh` and `build_squashfs.sh` configure Buildroot through
+`BR2_EXTERNAL=../ext_tree` and produce images in `buildroot/output/images/`.
 
-**Limitations:**
-- ⚠️ Windows without drivers: PCM only (ignores Alt Setting 2 with DSD)
+```bash
+./build_ubifs.sh
+# or
+./build_squashfs.sh
+```
 
-## Flashing the Device
+Manual steps:
 
-Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manually flash the OS to onboard Flash.
+```bash
+cd buildroot
+make BR2_EXTERNAL=../ext_tree luckfox_pico_max_defconfig
+make
+```
+
+Output: `buildroot/output/images/boot.img` (kernel + DTB + rootfs for SPI NAND).
+
+## Flashing the device
+
+Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must
+flash the PureCore firmware to onboard flash.
 
 ### Prerequisites
-1. **Install USB Drivers**: [RK DriverAssistant](https://files.luckfox.com/wiki/Omni3576/TOOLS/DriverAssitant_v5.13.zip)
-2. **Download Programming Tool**:
+
+1. **Windows USB drivers:** [RK DriverAssistant](https://files.luckfox.com/wiki/Omni3576/TOOLS/DriverAssitant_v5.13.zip)
+2. **Programming tool:**
    - Windows: [SocToolKit](https://files.luckfox.com/wiki/Luckfox-Pico/Software/SocToolKit_v1.98_20240705_01_win.zip)
    - Linux: [upgrade_tool](https://wiki.luckfox.com/assets/files/upgrade_tool_v2.17-bfd48dcdba9fd8013872ca2abff19a8d.zip)
 
-### Windows Flashing to SPI NAND Flash
+### Windows flashing to SPI NAND flash
 
-1. **Install USB Drivers**
+1. **Install USB drivers**
 
    <img width="400" alt="Driver Installation" src="docs/images/rk-driver-assistant.png">
 
@@ -73,24 +165,26 @@ Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manua
 
    <img width="400" alt="SocToolKit Interface" src="docs/images/soctoolkit-rv1106.png">
 
-3. **Connect Device in Mask ROM Mode**
-   Hold BOOT button while connecting to PC
+3. **Connect the device in Mask ROM mode**
+   Hold the BOOT button while connecting to the PC.
 
-4. **Select Firmware and Flash**
-   Browse to `buildroot/output/images/boot.img` and click Download
+4. **Select firmware and flash**
+   Browse to `buildroot/output/images/boot.img` and click Download.
 
    <img width="400" alt="Flashing Process" src="docs/images/soctoolkit-download.png">
 
-### Linux Flashing to SPI NAND Flash
+### Linux flashing to SPI NAND flash
 
-1. **Check Device Connection**
+1. **Check device connection**
+
    ```bash
    lsusb
    ```
 
    <img width="400" alt="Linux USB Detection" src="docs/images/linux-lsusb.png">
 
-2. **Flash Firmware**
+2. **Flash firmware**
+
    ```bash
    sudo upgrade_tool uf buildroot/output/images/boot.img
    ```
@@ -98,12 +192,29 @@ Luckfox Pico Pro/Max comes preloaded with a factory test image. Users must manua
    <img width="400" alt="Linux Flashing" src="docs/images/linux-upgrade.png">
 
 ### Notes
-- The PureCore build generates `boot.img` in `buildroot/output/images/`
-- This contains both kernel and device tree for NAND flash boot
-- Ensure device is in mask ROM mode (BOOT button held) for flashing
+
+- The PureCore build generates `boot.img` in `buildroot/output/images/`.
+- It contains the kernel, device tree and rootfs for NAND flash boot.
+- Ensure the device is in Mask ROM mode (BOOT button held) when flashing.
+
+## Project documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — composite USB architecture,
+  functions, routing and constraints.
+- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — Function B vendor protocol and
+  WinUSB transport.
+- [`docs/PLAN.md`](docs/PLAN.md) — implementation plan and stage history.
+- [`win/README.md`](win/README.md) — building, testing and installing
+  `PureCoreASIO.dll`.
+- [`linux/README.md`](linux/README.md) — native DSD on a Linux host via
+  `snd-usb-audio` (`quirk_alias` or kernel patch).
+- [`CHANGELOG.md`](CHANGELOG.md) — version history.
 
 ## Credits
 
-Special thanks to Vladimir Aleev (https://github.com/aleev/ale-linux-rv1106) for the initial idea and implementation of I2S on rv1106.
+Special thanks to Vladimir Aleev (https://github.com/aleev/ale-linux-rv1106)
+for the initial idea and implementation of I2S on RV1106.
 
----
+## License
+
+MIT (see [`LICENSE`](LICENSE)).

@@ -1,0 +1,107 @@
+--- a/drivers/usb/gadget/function/u_audio.c
++++ b/drivers/usb/gadget/function/u_audio.c
+@@ -788,6 +788,60 @@
+ }
+ EXPORT_SYMBOL_GPL(u_audio_set_raw_format);
+ 
++/*
++ * Capture buffer telemetry for the vendor raw function (host flow control).
++ * frames_consumed is the ALSA application read position (monotonic per
++ * substream); queued_frames is the number of frames written by USB but not
++ * yet read by the router.  Caller must treat frames_consumed as a 32-bit
++ * wrapping counter and re-baseline if the capture substream is reopened.
++ */
++int u_audio_get_capture_stats(struct g_audio *audio_dev, u32 *frames_consumed,
++			      u32 *queued_frames, bool *active)
++{
++	struct snd_uac_chip *uac;
++	struct snd_pcm_substream *ss;
++	struct snd_pcm_runtime *rt;
++	unsigned long flags;
++
++	if (frames_consumed)
++		*frames_consumed = 0;
++	if (queued_frames)
++		*queued_frames = 0;
++	if (active)
++		*active = false;
++	if (!audio_dev || !audio_dev->uac)
++		return -EINVAL;
++
++	uac = audio_dev->uac;
++	spin_lock_irqsave(&uac->c_prm.lock, flags);
++	ss = uac->c_prm.ss;
++	spin_unlock_irqrestore(&uac->c_prm.lock, flags);
++	if (!ss || !ss->runtime)
++		return -ENODEV;
++
++	snd_pcm_stream_lock_irqsave(ss, flags);
++	rt = ss->runtime;
++	if (rt && snd_pcm_running(ss)) {
++		snd_pcm_uframes_t appl = rt->control->appl_ptr;
++		snd_pcm_uframes_t hw = bytes_to_frames(rt, uac->c_prm.hw_ptr);
++		snd_pcm_uframes_t bufsz = rt->buffer_size;
++		snd_pcm_uframes_t ap = bufsz ? (appl % bufsz) : 0;
++		snd_pcm_uframes_t fill = (hw >= ap) ? (hw - ap) : (hw + bufsz - ap);
++
++		if (bufsz && fill > bufsz)
++			fill = bufsz;
++		if (frames_consumed)
++			*frames_consumed = (u32)appl;
++		if (queued_frames)
++			*queued_frames = (u32)fill;
++		if (active)
++			*active = true;
++	}
++	snd_pcm_stream_unlock_irqrestore(ss, flags);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(u_audio_get_capture_stats);
++
+ int u_audio_get_capture_srate(struct g_audio *audio_dev, u32 *val)
+ {
+ 	struct snd_uac_chip *uac = audio_dev->uac;
+--- a/drivers/usb/gadget/function/u_audio.h
++++ b/drivers/usb/gadget/function/u_audio.h
+@@ -168,6 +168,8 @@
+ void u_audio_recheck_dsd_rate(struct g_audio *audio_dev);
+ int u_audio_set_raw_format(struct g_audio *audio_dev, unsigned int raw_rate,
+ 			   unsigned int alsa_rate, int format, int channels);
++int u_audio_get_capture_stats(struct g_audio *audio_dev, u32 *frames_consumed,
++			      u32 *queued_frames, bool *active);
+ int u_audio_get_playback_srate(struct g_audio *audio_dev, u32 *val);
+ int u_audio_set_playback_srate(struct g_audio *audio_dev, int srate);
+ 
+--- a/drivers/usb/gadget/function/f_vendor.c
++++ b/drivers/usb/gadget/function/f_vendor.c
+@@ -240,7 +240,7 @@
+ 	__le32 frames_consumed;
+ 	__le32 underruns;
+ 	__le32 overruns;
+-	__le32 reserved;
++	__le32 queued_frames;
+ } __packed;
+ 
+ static int vendor_setup(struct usb_function *f, const struct usb_ctrlrequest *ctrl)
+@@ -308,13 +308,19 @@
+ 			return -EINVAL;
+ 		{
+ 			struct vendor_status st;
++			u32 consumed = 0, queued = 0;
++			bool active = false;
+ 
++			u_audio_get_capture_stats(&v->g_audio, &consumed, &queued, &active);
+ 			memset(&st, 0, sizeof(st));
+ 			st.magic = cpu_to_le32(VENDOR_STATUS_MAGIC);
+-			st.version = cpu_to_le16(1);
+-			st.state = cpu_to_le16(v->alt ? 1 : 0);
++			st.version = cpu_to_le16(2);
++			/* bit0: alt1 streaming, bit1: capture ALSA substream running */
++			st.state = cpu_to_le16((v->alt ? 1 : 0) | (active ? 2 : 0));
+ 			st.sample_rate = cpu_to_le32(v->raw_rate);
+ 			st.format = cpu_to_le32(v->format);
++			st.frames_consumed = cpu_to_le32(consumed);
++			st.queued_frames = cpu_to_le32(queued);
+ 			memcpy(req->buf, &st, sizeof(st));
+ 			req->zero = 0;
+ 			req->length = sizeof(st);

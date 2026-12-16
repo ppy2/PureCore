@@ -1,6 +1,8 @@
 #!/bin/sh
 
-# PureCore UAC2 Gadget Auto-start Script
+# PureCore Composite Gadget Auto-start Script
+#   Function A: UAC2 (WASAPI, stock usbaudio2.sys)
+#   Function B: vendor raw (Bulk OUT/IN, WinUSB/ASIO, PureCoreRaw_Gadget ALSA card)
 #
 # EMULATED via configfs:
 # ✓ Device Qualifier: 0x00/0x00/0x00
@@ -10,6 +12,7 @@
 
 GADGET=/sys/kernel/config/usb_gadget/purecore
 FUNC=$GADGET/functions/uac2.usb0
+VFUNC=$GADGET/functions/vendor.usb0
 
 start() {
     echo "Starting PureCore UAC2 gadget..."
@@ -24,9 +27,12 @@ start() {
     # Completely remove old gadget if it exists
     if [ -d "$GADGET" ]; then
         echo "" > $GADGET/UDC 2>/dev/null
+        rm -f $GADGET/os_desc/c.1 2>/dev/null
         rm -f $GADGET/configs/c.1/uac2.usb0 2>/dev/null
+        rm -f $GADGET/configs/c.1/vendor.usb0 2>/dev/null
         rmdir $GADGET/configs/c.1 2>/dev/null
         rmdir $FUNC 2>/dev/null
+        rmdir $VFUNC 2>/dev/null
         rmdir $GADGET/strings/0x409 2>/dev/null
         rmdir $GADGET 2>/dev/null
     fi
@@ -34,8 +40,8 @@ start() {
     mkdir -p $GADGET
 
     # Device Descriptor
-    echo 0x152A > $GADGET/idVendor
-    echo 0x8852 > $GADGET/idProduct
+    echo 0x1209 > $GADGET/idVendor
+    echo 0x2468 > $GADGET/idProduct
     echo 0x0312 > $GADGET/bcdDevice
     echo 0x0200 > $GADGET/bcdUSB
     echo 0x00 > $GADGET/bDeviceClass
@@ -86,16 +92,27 @@ start() {
     # Function name
     echo "PureCore" > $FUNC/function_name
 
-    # Configuration 1 - UAC2 Audio (Self-powered)
+    # Vendor raw audio function (bulk OUT + status IN, alt0 idle / alt1 streaming)
+    mkdir -p $VFUNC
+
+    # Configuration 1 - Composite: UAC2 + Vendor raw (Self-powered)
     mkdir -p $GADGET/configs/c.1
     echo 0xC0 > $GADGET/configs/c.1/bmAttributes
     echo 100 > $GADGET/configs/c.1/MaxPower
     ln -s $FUNC $GADGET/configs/c.1/
+    ln -s $VFUNC $GADGET/configs/c.1/
+
+    # Microsoft OS 1.0 descriptors: auto-bind WinUSB to vendor interface only.
+    # f_vendor exposes compatible ID "WINUSB" + DeviceInterfaceGUID.
+    echo 1 > $GADGET/os_desc/use
+    echo 0xcd > $GADGET/os_desc/b_vendor_code
+    echo "MSFT100" > $GADGET/os_desc/qw_sign
+    ln -s $GADGET/configs/c.1 $GADGET/os_desc/c.1
 
     # Enable gadget
     ls /sys/class/udc > $GADGET/UDC
 
-    echo "PureCore UAC2 gadget started"
+    echo "PureCore composite gadget started (UAC2 + vendor raw + WinUSB OS desc)"
 }
 
 case "$1" in

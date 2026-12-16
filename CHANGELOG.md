@@ -1,0 +1,41 @@
+# Changelog
+
+## 2.0.0 — 2026-12-16
+
+### Firmware
+
+- Composite USB gadget with two functions: Function A UAC2 Audio and
+  Function B vendor raw (bulk OUT/IN) on USB ID `1209:2468`.
+- Vendor function `f_vendor.c` with MS OS 1.0 WinUSB descriptors scoped to
+  interface `MI_02`.
+- `GET_STATUS` version 2 telemetry (`frames_consumed`, `queued_frames`,
+  capture state bits) exported by `u_audio` for closed-loop host pacing.
+- 48k-family native DSD rates in UAC2 alt setting 2
+  (`linux_rv1106_dsd48_alt2.patch`).
+- `uac2_router`: automatic UAC2/vendor source arbitration to I2S/DSD, batched
+  ALSA RW transport at high LRCK, log redirection to `/tmp/uac2_router.log`.
+- Init scripts updated (`S98uac2`, `S99uac2_router`); English build/config
+  comments documented in `docs/`.
+
+### Windows
+
+- `PureCoreASIO.dll` user-mode ASIO COM server (x64/x86) over in-box WinUSB;
+  PCM S32_LE 44.1–768 kHz and native DSD64–512 (44.1 and 48 families).
+- Closed-loop ASIO flow control via `GET_STATUS` v2 queue telemetry.
+- Inno Setup installer `PureCoreASIO-Setup-2.0.0.exe`; no kernel driver and no
+  test signing required.
+
+### Linux host
+
+- Native DSD through stock `snd-usb-audio` using `quirk_alias` or the kernel
+  quirk patch (`linux/patch/`).
+- Universal setup installer that detects active boot loaders (GRUB,
+  grubby, kernelstub, systemd-boot, Raspberry Pi cmdline), prints warnings and
+  requires explicit confirmation before modifying the kernel command line.
+- `purecore-linux-check.sh` verification helper.
+
+### Documentation
+
+- Project documentation translated to English for an international audience.
+- Added `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/PROTOCOL.md`, and
+  `linux/README.md`.

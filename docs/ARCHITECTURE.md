@@ -1,0 +1,59 @@
+# PureCore 2.0 Architecture
+
+USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
+`USB\VID_1209&PID_2468`; child functions receive `&MI_xx`. The old VID/PID
+`152A:8852` from the PureCore/XingCore project is not used in this project.
+
+```
+                 Windows 10/11 x64                         RV1106 (Linux 6.1)
+ ┌───────────────────────────────────────────┐       ┌──────────────────────────┐
+ │ Roon / HQP / ASIO host                    │       │ configfs composite gadget │
+ │  ├─ WASAPI → usbaudio2.sys (in-box)       │ USB   │  ├─ Function A: UAC2 PCM  │
+ │  └─ ASIO   → PureCoreASIO.dll (user mode) │======>│  └─ Function B: vendor raw│
+ │                  │ WinUSB (in-box)         │  HS   │        (f_vendor/u_audio) │
+ └──────────────────┼────────────────────────┘       └──────────┬───────────────┘
+                    │ MS OS 1.0: WinUSB GUID                    │ arbitration
+                    ▼                                           ▼
+             vendor interface B                     existing I2S / DSD path
+                                                        (uac2_router → FPGA/DSC2)
+```
+
+## Components
+
+- **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
+  project, preserving PCM rates 44.1–768 kHz. Handled by stock `usbaudio2.sys`
+  (WASAPI), without our kernel driver.
+- **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
+  streaming; bulk OUT (audio) + bulk IN (status). Implemented by the kernel
+  gadget function `f_vendor.c` (patch `linux_rv1106_composite.patch`); it uses
+  `u_audio` for the virtual ALSA capture card (`PureCoreRaw_Gadget`, sysfs
+  `uac_cardN`). Control uses vendor control requests (see `PROTOCOL.md`).
+- **WinUSB**: interface B declares Microsoft OS 1.0 descriptors (compatible ID
+  `WINUSB`, extended property `DeviceInterfaceGUID =
+  {4C1E9A72-6B3D-4F58-A2E7-9D0C5B8F1A36}`); Windows loads in-box `winusb.sys`
+  without our INF. The descriptors are scoped to interface B only
+  (`f->os_desc_table`); UAC2 remains on `usbaudio2.sys`.
+- **PureCoreASIO.dll**: user-mode ASIO COM DLL (x64/x86), WinUSB transport:
+  locate the device by `DeviceInterfaceGUID`, `SET_FORMAT` → alt1 → bulk OUT.
+  PCM `ASIOSTInt32LSB` 44.1–768 kHz and native DSD `ASIOSTDSDInt8LSB1`
+  DSD64–512 (44.1/48 families). No kernel-mode code or signature is required.
+  Pacing is closed-loop via GET_STATUS: the vendor function reports
+  `frames_consumed`/`queued_frames` of the ALSA capture ring, and the DLL
+  estimates the consumption rate and adjusts its timer (target ~5 ms, ≥2 ASIO
+  blocks).
+- **Automatic routing**: `uac2_router` listens to `u_audio` uevents
+  (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function
+  itself (last ON wins). When the active card goes OFF while another card is
+  still streaming, the router returns to it; otherwise it stops I2S. For the
+  vendor raw card, sysfs `rate` stores the raw bitrate (DSD bitrate), which
+  the router uses to select `DSD_U32_LE` / LRCK = bitrate/32.
+
+## Constraints
+
+- One RV1106 UDC → one composite USB device, not two physical devices.
+- Simultaneous WASAPI and ASIO playback is not possible; switching is done by
+  stopping the active stream.
+- WinUSB isoch on Windows 10 has limitations with variable isochronous packet
+  sizes; the baseline is bulk with buffering and status flow control.
+- Function A and Function B use different endpoint sets; verify the DWC3
+  endpoint budget at stage 1.
