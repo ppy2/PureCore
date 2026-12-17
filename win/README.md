@@ -41,6 +41,7 @@ Outputs in `win/build/`:
 - `PureCoreASIO32.dll` — x86 ASIO driver
 - `asio_test.exe` — standalone ASIO smoke test (loads DLL directly, no install)
 - `PureCoreASIO_mock.dll` — mock transport for Wine tests
+- `PureCoreCPL.exe` — control panel / tray monitor (shared-memory telemetry)
 
 ## Smoke test (no registration)
 
@@ -58,7 +59,7 @@ Log: `%APPDATA%\PureCore\PureCoreAsio.log`.
 
 ## Install for an ASIO host (Roon, foobar2000, REAPER, ...)
 
-Use the Inno Setup installer `win/dist/PureCoreASIO-Setup-2.0.0.exe`
+Use the Inno Setup installer `win/dist/PureCoreASIO-Setup-2.1.0.exe`
 (built from `win/install/PureCoreASIO.iss`, see `win/install/README.md`).
 It installs both DLLs to `C:\Program Files\PureCore ASIO`, registers the
 COM in-proc servers (x64 and x86) and `HKLM\SOFTWARE\ASIO\PureCore ASIO`,
@@ -69,6 +70,22 @@ MS OS descriptors.
 Manual alternative from an elevated prompt: run `win\install\install.bat`
 (or `regsvr32 PureCoreASIO.dll` + `regsvr32 PureCoreASIO32.dll`). Remove
 with `uninstall.bat`.
+
+## Tray monitor and control panel
+
+`PureCoreASIO.dll` starts `PureCoreCPL.exe --tray` when an ASIO stream starts.
+While ASIO is streaming, the ASIO logo icon is shown in the notification area;
+double-click it (or use the host's **Control Panel** button, which calls
+`IASIO::controlPanel()`) to open the status window. The icon disappears and the
+tray process exits few seconds after the stream stops. The tray menu has
+**Open panel**, **Open log**, **Copy diagnostics** and **Exit**.
+
+The panel is read-only diagnostics: current PCM/DSD format and rate, ASIO
+buffer size and latency, gadget queue fill, underruns/overruns/USB errors,
+frames and last error. **Copy diagnostics** also appends the tail of
+`%APPDATA%\PureCore\PureCoreAsio.log`. The utility only reads a shared-memory
+snapshot published by the driver (the ASIO host owns WinUSB); it does not
+process audio and does not affect the bit-perfect PCM/DSD path.
 
 ## Notes
 

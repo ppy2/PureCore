@@ -40,6 +40,7 @@ sh win/install/build_installer.sh
 - `PureCoreASIO32.dll` — ASIO-драйвер x86
 - `asio_test.exe` — автономный smoke-тест ASIO (загружает DLL напрямую, без установки)
 - `PureCoreASIO_mock.dll` — mock-транспорт для тестов в Wine
+- `PureCoreCPL.exe` — панель управления / монитор в трее (телеметрия через разделяемую память)
 
 ## Smoke-тест (без регистрации)
 
@@ -57,7 +58,7 @@ sh win/install/build_installer.sh
 
 ## Установка для ASIO-хоста (Roon, foobar2000, REAPER, ...)
 
-Используйте установщик Inno Setup `win/dist/PureCoreASIO-Setup-2.0.0.exe`
+Используйте установщик Inno Setup `win/dist/PureCoreASIO-Setup-2.1.0.exe`
 (собирается из `win/install/PureCoreASIO.iss`, см. `win/install/README.md`).
 Он устанавливает обе DLL в `C:\Program Files\PureCore ASIO`, регистрирует
 COM in-proc серверы (x64 и x86) и `HKLM\SOFTWARE\ASIO\PureCore ASIO`, а
@@ -68,6 +69,23 @@ test signing не требуются: Windows привязывает `winusb.sys
 Ручная альтернатива из командной строки с правами администратора: запустить
 `win\install\install.bat` (или `regsvr32 PureCoreASIO.dll` + `regsvr32
 PureCoreASIO32.dll`). Удаление — `uninstall.bat`.
+
+## Монитор в трее и панель управления
+
+`PureCoreASIO.dll` при старте ASIO-потока запускает `PureCoreCPL.exe --tray`.
+Пока идёт поток, в области уведомлений виден значок ASIO; двойной клик по нему
+(или кнопка **Control Panel** в ASIO-хосте, которая вызывает
+`IASIO::controlPanel()`) открывает окно состояния. После остановки потока
+значок исчезает, а процесс в трее завершается через несколько секунд. В меню
+значка: **Открыть панель**, **Открыть лог**, **Копировать диагностику**,
+**Выход**.
+
+Панель — только диагностика: текущий формат PCM/DSD и частота, размер
+ASIO-буфера и задержка, заполнение очереди гаджета, underruns/overruns/USB
+errors, кадры и последняя ошибка. **Копировать диагностику** добавляет хвост
+`%APPDATA%\PureCore\PureCoreAsio.log`. Утилита только читает снимок
+разделяемой памяти, который публикует драйвер (WinUSB принадлежит ASIO-хосту);
+она не обрабатывает звук и не влияет на bit-perfect PCM/DSD-тракт.
 
 ## Примечания
 

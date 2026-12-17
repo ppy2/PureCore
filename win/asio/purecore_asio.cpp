@@ -42,6 +42,7 @@ PureCoreAsio::PureCoreAsio()
 PureCoreAsio::~PureCoreAsio()
 {
     stop();
+    publishTelemetry();
     disposeBuffers();
     if (device_) {
         device_->Close();
@@ -113,6 +114,7 @@ ASIOBool PureCoreAsio::init(void *sysRef)
         return ASIOFalse;
     }
     setError("PureCore ASIO initialized");
+    publishTelemetry();
     return ASIOTrue;
 }
 
@@ -205,6 +207,7 @@ ASIOError PureCoreAsio::setSampleRate(ASIOSampleRate sampleRate)
     }
     sampleRate_ = sampleRate;
     ioFormat_ = isDsdRate(sampleRate) ? kASIODSDFormat : kASIOPCMFormat;
+    publishTelemetry();
     return ASE_OK;
 }
 
@@ -330,6 +333,7 @@ ASIOError PureCoreAsio::disposeBuffers()
     allocatedBufferSize_ = 0;
     allocatedDsd_ = false;
     prepared_ = false;
+    publishTelemetry();
     return ASE_OK;
 }
 
@@ -403,6 +407,8 @@ ASIOError PureCoreAsio::start()
     blocksSent_.store(0);
     runFlag_.store(true);
     running_.store(true);
+    publishTelemetry();
+    launchUtility(L"--tray");
     timerThread_ = std::thread(&PureCoreAsio::timerLoop, this);
     log("start: stream opened");
     return ASE_OK;
@@ -421,12 +427,18 @@ ASIOError PureCoreAsio::stop()
         device_->StopStream();
         device_->Close();
     }
+    publishTelemetry();
     return ASE_OK;
 }
 
 ASIOError PureCoreAsio::controlPanel()
 {
-    log("controlPanel: no standalone control panel in this build");
+    publishTelemetry();
+    log("controlPanel: launching PureCoreCPL.exe");
+    if (!launchUtility(L"--panel")) {
+        log("controlPanel: PureCoreCPL.exe not found next to PureCoreASIO.dll");
+        return ASE_NotPresent;
+    }
     return ASE_OK;
 }
 
@@ -554,11 +566,14 @@ void PureCoreAsio::timerLoop()
         if (blocks < 2) blocks = 2;
         if (blocks > 64) blocks = 64;
         leadBlocks = (uint64_t)blocks;
-        if (device_) device_->SetTargetFill((ULONG)(leadBlocks * (uint64_t)wireFramesPerBlock));
+        const ULONG targetFill = (ULONG)(leadBlocks * (uint64_t)wireFramesPerBlock);
+        targetFillFrames_.store(targetFill);
+        if (device_) device_->SetTargetFill(targetFill);
         log("pacing: lead_blocks=" + std::to_string(leadBlocks) +
             " target_fill=" + std::to_string(leadBlocks * (uint64_t)wireFramesPerBlock));
     }
     int index = 0;
+    uint64_t lastTelemetryTick = GetTickCount64();
     uint64_t nextSamplePos = 0;
     uint64_t blocksSubmitted = 0;
     uint64_t underrunLogs = 0;
@@ -621,6 +636,11 @@ void PureCoreAsio::timerLoop()
             log("driver reported stream stopped; leaving ASIO thread");
             break;
         }
+        const uint64_t nowTick = GetTickCount64();
+        if (nowTick - lastTelemetryTick >= 50) {
+            lastTelemetryTick = nowTick;
+            publishTelemetry(&st);
+        }
         if (st.underruns > 0 && underrunLogs < 5) {
             log("device underruns=" + std::to_string(st.underruns) +
                 " usb_errors=" + std::to_string(st.usb_errors));
@@ -644,6 +664,76 @@ void PureCoreAsio::timerLoop()
 
     log("stop: blocks_sent=" + std::to_string(blocksSent_.load()) +
         " queue_overruns=" + std::to_string(queueOverruns_.load()));
+}
+
+void PureCoreAsio::publishTelemetry(const PURECORE_STATUS *status)
+{
+    PURECORE_MONITOR_SNAPSHOT snap{};
+    snap.updated_tick_ms = GetTickCount64();
+    snap.pid = GetCurrentProcessId();
+    snap.driver_version = (uint32_t)getDriverVersion();
+    snap.state = (running_.load() && runFlag_.load()) ? PURECORE_STATE_RUNNING
+                                                       : PURECORE_STATE_STOPPED;
+    snap.format = dsdMode() ? 1u : 0u;
+    snap.asio_rate = (uint32_t)std::llround(sampleRate_);
+    if (status && status->device_rate) {
+        snap.device_rate = status->device_rate;
+    } else if (snap.format) {
+        snap.device_rate = (uint32_t)std::llround(sampleRate_ / 32.0);
+    } else {
+        snap.device_rate = snap.asio_rate;
+    }
+    snap.buffer_frames = (uint32_t)(bufferSize_ > 0 ? bufferSize_ : 0);
+    long minSize = 0, maxSize = 0, preferred = 0, granularity = 0;
+    if (getBufferSize(&minSize, &maxSize, &preferred, &granularity) == ASE_OK) {
+        snap.min_buffer = (uint32_t)minSize;
+        snap.max_buffer = (uint32_t)maxSize;
+        snap.buffer_granularity = (uint32_t)granularity;
+    }
+    snap.channels = PURECORE_CHANNELS;
+    snap.queued_frames = status ? status->queued_frames : 0;
+    snap.target_fill_frames = targetFillFrames_.load();
+    snap.device_underruns = status ? status->underruns : 0;
+    snap.device_overruns = status ? status->overruns : 0;
+    snap.queue_overruns = (uint32_t)queueOverruns_.load();
+    snap.usb_errors = status ? status->usb_errors : 0;
+    snap.frames_played = status ? status->frames_played : 0;
+    snap.frames_submitted = status ? status->frames_submitted : 0;
+    snap.blocks_sent = blocksSent_.load();
+    std::strncpy(snap.driver_name, "PureCore ASIO", sizeof(snap.driver_name) - 1);
+    {
+        std::lock_guard<std::mutex> lock(stateMutex_);
+        std::strncpy(snap.last_error, lastError_.c_str(), sizeof(snap.last_error) - 1);
+    }
+    std::lock_guard<std::mutex> lock(monitorMutex_);
+    monitorPublisher_.Publish(snap);
+}
+
+bool PureCoreAsio::launchUtility(const wchar_t *arg)
+{
+    const std::wstring dir = moduleDir();
+    const std::wstring exe = dir + L"\\PureCoreCPL.exe";
+    if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+
+    std::wstring command = L"\"" + exe + L"\"";
+    if (arg && *arg) {
+        command += L" ";
+        command += arg;
+    }
+    STARTUPINFOW si{};
+    si.cb = (DWORD)sizeof(si);
+    PROCESS_INFORMATION pi{};
+    std::vector<wchar_t> cmdline(command.begin(), command.end());
+    cmdline.push_back(0);
+    const BOOL ok = CreateProcessW(exe.c_str(), cmdline.data(), nullptr, nullptr, FALSE, 0,
+                                   nullptr, dir.c_str(), &si, &pi);
+    if (ok) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return true;
+    }
+    log("launchUtility: CreateProcessW failed, error=" + std::to_string(GetLastError()));
+    return false;
 }
 
 std::wstring PureCoreAsio::moduleDir() const

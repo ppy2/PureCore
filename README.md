@@ -26,6 +26,8 @@ open-source Buildroot scripts and standard USB audio classes.
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
 - **Closed-loop pacing** — device queue telemetry keeps PC and I2S in sync.
+- **ASIO tray monitor** — while ASIO streams, a tray icon opens a read-only
+  control panel with PCM/DSD format, buffer, queue fill and error counters.
 - **Optional external MCLK** — the internal PLL already sounds excellent;
   external 45.1584/49.152 MHz clocking is an optional upgrade selected by one
   jumper.
@@ -62,7 +64,7 @@ Architecture and design details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 [`docs/BUILD.md`](docs/BUILD.md).
 
 **Windows driver and installer:** `./build_win.sh` builds `PureCoreASIO.dll`
-(x64/x86) and `PureCoreASIO-Setup-2.0.0.exe` (see [`win/README.md`](win/README.md)).
+(x64/x86) and `PureCoreASIO-Setup-2.1.0.exe` (see [`win/README.md`](win/README.md)).
 
 After flashing the default access is:
 

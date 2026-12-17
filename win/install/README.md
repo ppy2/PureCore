@@ -2,11 +2,12 @@
 
 > Русская версия: [README.ru.md](README.ru.md)
 
-`PureCoreASIO.iss` builds the Inno Setup installer `PureCoreASIO-Setup-2.0.0.exe`.
+`PureCoreASIO.iss` builds the Inno Setup installer `PureCoreASIO-Setup-2.1.0.exe`.
 It installs the user-mode WinUSB ASIO driver:
 
 - `PureCoreASIO.dll` (x64) and `PureCoreASIO32.dll` (x86) into
   `C:\Program Files\PureCore ASIO`;
+- `PureCoreCPL.exe` — tray monitor and control panel (Start menu shortcut).
 - registers COM in-proc servers and `HKLM\SOFTWARE\ASIO\PureCore ASIO`
   via `regsvr32`;
 - unregisters both DLLs on uninstall (Apps & Features).
@@ -29,5 +30,5 @@ On Linux (Inno Setup installed under Wine; Debian/Ubuntu packages: `make mingw-w
 ./build_installer.sh
 ```
 
-Output goes to `win/dist/PureCoreASIO-Setup-2.0.0.exe` (sources are taken
+Output goes to `win/dist/PureCoreASIO-Setup-2.1.0.exe` (sources are taken
 from `win/build/`; run `make -C win/asio all` first).

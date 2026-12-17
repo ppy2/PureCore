@@ -18,6 +18,7 @@
 #include "asio.h"
 #include "iasiodrv.h"
 #include "device.h"
+#include "monitor_publisher.h"
 
 class PureCoreAsio : public IASIO {
 public:
@@ -61,6 +62,8 @@ private:
     };
 
     void timerLoop();
+    void publishTelemetry(const PURECORE_STATUS *status = nullptr);
+    bool launchUtility(const wchar_t *arg);
     void setError(const std::string &text);
     void log(const std::string &text);
     bool allocateBuffers(ASIOBufferInfo *bufferInfos, long numChannels, long bufferSize,
@@ -90,6 +93,9 @@ private:
     std::atomic<uint64_t> samplePosition_{0};
     std::atomic<uint64_t> queueOverruns_{0};
     std::atomic<uint64_t> blocksSent_{0};
+    std::atomic<ULONG> targetFillFrames_{0};
+    MonitorPublisher monitorPublisher_;
+    std::mutex monitorMutex_;
     std::thread timerThread_;
     PcDevice *device_ = nullptr;
     PURECORE_CAPS caps_{};

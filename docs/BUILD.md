@@ -105,8 +105,8 @@ installer are built with one script from the repository root:
 ```
 
 The script runs `make -C win/asio all` and `win/install/build_installer.sh`,
-producing `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll` and
-`win/dist/PureCoreASIO-Setup-2.0.0.exe`.
+producing `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll`,
+`win/build/PureCoreCPL.exe` and `win/dist/PureCoreASIO-Setup-2.1.0.exe`.
 
 Dependencies on Debian/Ubuntu:
 

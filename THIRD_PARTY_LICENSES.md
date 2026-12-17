@@ -40,8 +40,10 @@ The following third-party components are **not** MIT and retain their licenses.
 - The prebuilt `win/build/PureCoreASIO*.dll` and the installer contain
   GPLv3-covered code. When distributing them, include `LICENSES/GPL-3.0-or-later.txt`,
   this notice, and the corresponding source code (or a written offer).
-- ASIO is a trademark of Steinberg Media Technologies GmbH; follow Steinberg's
-  ASIO usage guidelines for the ASIO name and logo.
+  The tray/control-panel icon uses the Steinberg ASIO-compatible logo artwork
+  under the Steinberg ASIO Usage Guidelines.
+- **"ASIO is a trademark and software of Steinberg Media Technologies GmbH."**
+  Follow Steinberg's ASIO Usage Guidelines for the ASIO name and logo.
 
 ## PureCore MIT components
 

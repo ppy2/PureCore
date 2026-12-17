@@ -39,8 +39,10 @@
 - Готовые `win/build/PureCoreASIO*.dll` и установщик содержат код под GPLv3.
   При их распространении приложите `LICENSES/GPL-3.0-or-later.txt`, это
   уведомление и соответствующие исходники (или письменное предложение).
-- ASIO — товарный знак Steinberg Media Technologies GmbH; соблюдайте
-  guidelines Steinberg по использованию названия и логотипа ASIO.
+  Значок в трее/панели использует официальную графику Steinberg
+  ASIO-compatible по Steinberg ASIO Usage Guidelines.
+- **"ASIO is a trademark and software of Steinberg Media Technologies GmbH."**
+  Соблюдайте Steinberg ASIO Usage Guidelines для названия и логотипа ASIO.
 
 ## MIT-компоненты PureCore
 
