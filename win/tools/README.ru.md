@@ -15,3 +15,7 @@
 (`IASIO::controlPanel`) и из меню значка. В значке используется официальная
 графика Steinberg ASIO-compatible; ASIO is a trademark and software of
 Steinberg Media Technologies GmbH.
+
+Язык интерфейса выбирается по языку интерфейса пользователя Windows: русская
+Windows — русский, все остальные — английский. Для диагностики можно
+переопределить выбор параметром `--lang=en` или `--lang=ru`.

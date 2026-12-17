@@ -8,6 +8,9 @@
  * Modes:
  *   PureCoreCPL.exe --tray   hidden tray icon while ASIO stream is active
  *   PureCoreCPL.exe --panel  show the control panel window
+ *
+ * UI language: English by default; Russian when the Windows user UI language
+ * is Russian. Optional --lang=en / --lang=ru overrides it for diagnostics.
  */
 #ifndef UNICODE
 #define UNICODE
@@ -53,6 +56,113 @@ enum {
     IDM_EXIT = 2004,
 };
 
+struct UiStrings {
+    const wchar_t *ratePcm;
+    const wchar_t *rateDsdMultiple;
+    const wchar_t *rateDsd;
+    const wchar_t *logMissing;
+    const wchar_t *logReadFail;
+    const wchar_t *logEmpty;
+    const wchar_t *logDecodeFail;
+    const wchar_t *inactive;
+    const wchar_t *inactiveHint;
+    const wchar_t *logPrefix;
+    const wchar_t *statePrefix;
+    const wchar_t *stateActive;
+    const wchar_t *stateIdle;
+    const wchar_t *driverPrefix;
+    const wchar_t *streamPrefix;
+    const wchar_t *channelsFmt;
+    const wchar_t *bufferFmt;
+    const wchar_t *queueFmt;
+    const wchar_t *countersFmt;
+    const wchar_t *framesFmt;
+    const wchar_t *lastErrorPrefix;
+    const wchar_t *none;
+    const wchar_t *logMissingMsg;
+    const wchar_t *logTailHeader;
+    const wchar_t *menuOpenPanel;
+    const wchar_t *menuOpenLog;
+    const wchar_t *menuCopy;
+    const wchar_t *menuExit;
+    const wchar_t *btnCopy;
+    const wchar_t *btnLog;
+    const wchar_t *btnRefresh;
+    const wchar_t *btnClose;
+};
+
+const UiStrings kEn = {
+    L"PCM %lu Hz",
+    L"DSD%lu (%.4f MHz)",
+    L"DSD (%.4f MHz)",
+    L"(log not created yet)",
+    L"(cannot read log)",
+    L"(log is empty)",
+    L"(cannot decode log)",
+    L"PureCore ASIO driver is not active (no fresh telemetry).",
+    L"Start playback through an ASIO host (Roon, foobar2000, REAPER...).",
+    L"Log: ",
+    L"Status: %ls\r\n",
+    L"ACTIVE — stream running",
+    L"stopped / idle",
+    L"Driver: %ls %u.%u (PID %lu)\r\n",
+    L"Stream: %ls\r\n",
+    L"Channels: %lu (playback only)\r\n",
+    L"ASIO buffer: %lu frames (%.2f ms), range %lu..%lu, step %lu\r\n",
+    L"Device queue: %lu / %lu frames (%.2f ms), target %lu\r\n",
+    L"Counters: underruns %lu, overruns %lu, queue drops %lu, USB errors %lu\r\n",
+    L"Frames: submitted %llu, played %llu, blocks %llu\r\n",
+    L"Last error: %ls\r\n",
+    L"none",
+    L"The log file has not been created yet.",
+    L"\r\n--- PureCoreAsio.log (last lines) ---\r\n",
+    L"Open panel",
+    L"Open log",
+    L"Copy diagnostics",
+    L"Exit",
+    L"Copy diagnostics",
+    L"Open log",
+    L"Refresh",
+    L"Close",
+};
+
+const UiStrings kRu = {
+    L"PCM %lu Гц",
+    L"DSD%lu (%.4f МГц)",
+    L"DSD (%.4f МГц)",
+    L"(лог ещё не создан)",
+    L"(не удалось прочитать лог)",
+    L"(лог пуст)",
+    L"(не удалось декодировать лог)",
+    L"Драйвер ASIO не активен (нет свежей телеметрии).",
+    L"Запустите воспроизведение через ASIO-хост (Roon, foobar2000, REAPER...).",
+    L"Лог: ",
+    L"Состояние: %ls\r\n",
+    L"АКТИВЕН — поток идёт",
+    L"остановлен / ожидание",
+    L"Драйвер: %ls %u.%u (PID %lu)\r\n",
+    L"Поток: %ls\r\n",
+    L"Каналы: %lu (только воспроизведение)\r\n",
+    L"ASIO-буфер: %lu фреймов (%.2f мс), диапазон %lu..%lu, шаг %lu\r\n",
+    L"Очередь устройства: %lu / %lu фреймов (%.2f мс), цель %lu\r\n",
+    L"Счётчики: underruns %lu, overruns %lu, queue drops %lu, USB errors %lu\r\n",
+    L"Кадров: отправлено %llu, воспроизведено %llu, блоков %llu\r\n",
+    L"Последняя ошибка: %ls\r\n",
+    L"нет",
+    L"Файл лога ещё не создан.",
+    L"\r\n--- PureCoreAsio.log (последние строки) ---\r\n",
+    L"Открыть панель",
+    L"Открыть лог",
+    L"Копировать диагностику",
+    L"Выход",
+    L"Копировать диагностику",
+    L"Открыть лог",
+    L"Обновить",
+    L"Закрыть",
+};
+
+const UiStrings *g_s = &kEn;
+
 HINSTANCE g_hInst = nullptr;
 HWND g_hwnd = nullptr;
 HWND g_hwndInfo = nullptr;
@@ -69,11 +179,25 @@ ULONGLONG g_inactiveSince = 0;
 ULONGLONG g_startTick = 0;
 std::wstring g_lastText;
 
+void InitLanguage(const wchar_t *cmd)
+{
+    if (cmd && wcsstr(cmd, L"--lang=ru")) {
+        g_s = &kRu;
+        return;
+    }
+    if (cmd && wcsstr(cmd, L"--lang=en")) {
+        g_s = &kEn;
+        return;
+    }
+    const LANGID lang = GetUserDefaultUILanguage();
+    g_s = (PRIMARYLANGID(lang) == LANG_RUSSIAN) ? &kRu : &kEn;
+}
+
 std::wstring RateLabel(const PURECORE_MONITOR_SNAPSHOT &s)
 {
     wchar_t buf[128] = {};
     if (!s.format) {
-        swprintf(buf, 128, L"PCM %lu Гц", (unsigned long)s.asio_rate);
+        swprintf(buf, 128, g_s->ratePcm, (unsigned long)s.asio_rate);
         return buf;
     }
     const double rate = (double)s.asio_rate;
@@ -81,9 +205,9 @@ std::wstring RateLabel(const PURECORE_MONITOR_SNAPSHOT &s)
     if (s.asio_rate && (s.asio_rate % 44100u) == 0) mult = s.asio_rate / 44100u;
     else if (s.asio_rate && (s.asio_rate % 48000u) == 0) mult = s.asio_rate / 48000u;
     if (mult) {
-        swprintf(buf, 128, L"DSD%lu (%.4f МГц)", mult, rate / 1000000.0);
+        swprintf(buf, 128, g_s->rateDsdMultiple, mult, rate / 1000000.0);
     } else {
-        swprintf(buf, 128, L"DSD (%.4f МГц)", rate / 1000000.0);
+        swprintf(buf, 128, g_s->rateDsd, rate / 1000000.0);
     }
     return buf;
 }
@@ -131,19 +255,30 @@ bool ReadSnapshot(PURECORE_MONITOR_SNAPSHOT &out)
     return ok;
 }
 
+std::wstring WidenText(const char *text, int codepage)
+{
+    if (!text || !*text) return std::wstring();
+    const int len = (int)std::strlen(text);
+    int wlen = MultiByteToWideChar(codepage, 0, text, len, nullptr, 0);
+    if (wlen <= 0) return std::wstring();
+    std::wstring wide((size_t)wlen, L'\0');
+    MultiByteToWideChar(codepage, 0, text, len, &wide[0], wlen);
+    return wide;
+}
+
 std::wstring ReadLogTail()
 {
     const std::wstring path = LogPath();
     FILE *f = _wfopen(path.c_str(), L"rb");
-    if (!f) return L"(лог ещё не создан)";
+    if (!f) return g_s->logMissing;
     if (fseek(f, 0, SEEK_END) != 0) {
         fclose(f);
-        return L"(не удалось прочитать лог)";
+        return g_s->logReadFail;
     }
     const long size = ftell(f);
     if (size <= 0) {
         fclose(f);
-        return L"(лог пуст)";
+        return g_s->logEmpty;
     }
     const long want = size > 12000 ? 12000 : size;
     fseek(f, size - want, SEEK_SET);
@@ -151,15 +286,10 @@ std::wstring ReadLogTail()
     const size_t got = fread(&bytes[0], 1, (size_t)want, f);
     fclose(f);
     bytes.resize(got);
-    if (bytes.empty()) return L"(лог пуст)";
-    int wlen = MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)bytes.size(), nullptr, 0);
-    if (wlen <= 0) wlen = MultiByteToWideChar(CP_ACP, 0, bytes.data(), (int)bytes.size(),
-                                               nullptr, 0);
-    if (wlen <= 0) return L"(не удалось декодировать лог)";
-    std::wstring text((size_t)wlen, L'\0');
-    if (MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)bytes.size(), &text[0], wlen) <= 0) {
-        MultiByteToWideChar(CP_ACP, 0, bytes.data(), (int)bytes.size(), &text[0], wlen);
-    }
+    if (bytes.empty()) return g_s->logEmpty;
+    std::wstring text = WidenText(bytes.c_str(), CP_UTF8);
+    if (text.empty()) text = WidenText(bytes.c_str(), CP_ACP);
+    if (text.empty()) return g_s->logDecodeFail;
     const size_t firstNl = text.find(L'\n');
     if (want < size && firstNl != std::wstring::npos && firstNl + 1 < text.size()) {
         text.erase(0, firstNl + 1);
@@ -186,54 +316,53 @@ std::wstring BuildText(const PURECORE_MONITOR_SNAPSHOT *s, bool fresh)
     wchar_t line[512] = {};
     if (!s || !fresh) {
         out = L"PureCore ASIO\r\n\r\n";
-        out += L"Драйвер ASIO не активен (нет свежей телеметрии).\r\n";
-        out += L"Запустите воспроизведение через ASIO-хост (Roon, foobar2000, REAPER...).\r\n\r\n";
-        out += L"Лог: " + LogPath() + L"\r\n";
+        out += g_s->inactive;
+        out += L"\r\n";
+        out += g_s->inactiveHint;
+        out += L"\r\n\r\n";
+        out += g_s->logPrefix + LogPath() + L"\r\n";
         out += L"\r\nASIO is a trademark and software of Steinberg Media Technologies GmbH.\r\n";
         return out;
     }
 
     const bool active = (s->state == PURECORE_STATE_RUNNING);
-    swprintf(line, 512, L"Состояние: %ls\r\n",
-             active ? L"АКТИВЕН — поток идёт" : L"остановлен / ожидание");
+    swprintf(line, 512, g_s->statePrefix, active ? g_s->stateActive : g_s->stateIdle);
     out += line;
-    swprintf(line, 512, L"Драйвер: %ls %u.%u (PID %lu)\r\n",
-             L"PureCore ASIO",
+    swprintf(line, 512, g_s->driverPrefix, L"PureCore ASIO",
              (unsigned)((s->driver_version >> 16) & 0xffffu),
              (unsigned)(s->driver_version & 0xffffu), (unsigned long)s->pid);
     out += line;
     const std::wstring rateLabel = RateLabel(*s);
+    swprintf(line, 512, g_s->streamPrefix, rateLabel.c_str());
+    out += line;
+    swprintf(line, 512, g_s->channelsFmt, (unsigned long)s->channels);
+    out += line;
     const double msPerBuffer = s->asio_rate ? (double)s->buffer_frames * 1000.0 /
                                                    (double)s->asio_rate : 0.0;
-    swprintf(line, 512, L"Поток: %ls\r\n", rateLabel.c_str());
-    out += line;
-    swprintf(line, 512, L"Каналы: %lu (только воспроизведение)\r\n",
-             (unsigned long)s->channels);
-    out += line;
-    swprintf(line, 512, L"ASIO-буфер: %lu фреймов (%.2f мс), диапазон %lu..%lu, шаг %lu\r\n",
-             (unsigned long)s->buffer_frames, msPerBuffer,
+    swprintf(line, 512, g_s->bufferFmt, (unsigned long)s->buffer_frames, msPerBuffer,
              (unsigned long)s->min_buffer, (unsigned long)s->max_buffer,
              (unsigned long)s->buffer_granularity);
     out += line;
     const double fillMs = s->device_rate ? (double)s->queued_frames * 1000.0 /
                                                   (double)s->device_rate : 0.0;
-    swprintf(line, 512, L"Очередь устройства: %lu / %lu фреймов (%.2f мс), цель %lu\r\n",
-             (unsigned long)s->queued_frames, (unsigned long)s->target_fill_frames,
-             fillMs, (unsigned long)s->target_fill_frames);
+    swprintf(line, 512, g_s->queueFmt, (unsigned long)s->queued_frames,
+             (unsigned long)s->target_fill_frames, fillMs,
+             (unsigned long)s->target_fill_frames);
     out += line;
-    swprintf(line, 512, L"Счётчики: underruns %lu, overruns %lu, queue drops %lu, USB errors %lu\r\n",
-             (unsigned long)s->device_underruns, (unsigned long)s->device_overruns,
-             (unsigned long)s->queue_overruns, (unsigned long)s->usb_errors);
+    swprintf(line, 512, g_s->countersFmt, (unsigned long)s->device_underruns,
+             (unsigned long)s->device_overruns, (unsigned long)s->queue_overruns,
+             (unsigned long)s->usb_errors);
     out += line;
-    swprintf(line, 512, L"Кадров: отправлено %llu, воспроизведено %llu, блоков %llu\r\n",
-             (unsigned long long)s->frames_submitted,
-             (unsigned long long)s->frames_played,
-             (unsigned long long)s->blocks_sent);
+    swprintf(line, 512, g_s->framesFmt, (unsigned long long)s->frames_submitted,
+             (unsigned long long)s->frames_played, (unsigned long long)s->blocks_sent);
     out += line;
-    swprintf(line, 512, L"Последняя ошибка: %hs\r\n",
-             s->last_error[0] ? s->last_error : "нет");
+    std::wstring lastError = s->last_error[0] ? WidenText(s->last_error, CP_UTF8)
+                                              : std::wstring();
+    if (lastError.empty() && s->last_error[0]) lastError = WidenText(s->last_error, CP_ACP);
+    if (lastError.empty()) lastError = g_s->none;
+    swprintf(line, 512, g_s->lastErrorPrefix, lastError.c_str());
     out += line;
-    out += L"Лог: " + LogPath() + L"\r\n";
+    out += g_s->logPrefix + LogPath() + L"\r\n";
     out += L"\r\nASIO is a trademark and software of Steinberg Media Technologies GmbH.\r\n";
     return out;
 }
@@ -290,7 +419,7 @@ void OpenLog()
 {
     const std::wstring path = LogPath();
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        MessageBoxW(g_hwnd, L"Файл лога ещё не создан.", kTitle, MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(g_hwnd, g_s->logMissingMsg, kTitle, MB_OK | MB_ICONINFORMATION);
         return;
     }
     ShellExecuteW(g_hwnd, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -340,16 +469,11 @@ void ShowPanel()
     RefreshUi();
 }
 
-void OpenLogFromUi()
-{
-    OpenLog();
-}
-
 void CopyDiagnostics()
 {
     RefreshUi();
     std::wstring text = g_lastText;
-    text += L"\r\n--- PureCoreAsio.log (последние строки) ---\r\n";
+    text += g_s->logTailHeader;
     text += ReadLogTail();
     CopyTextToClipboard(text);
 }
@@ -358,11 +482,11 @@ void ShowTrayMenu()
 {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
-    AppendMenuW(menu, MF_STRING, IDM_SHOW, L"Открыть панель");
-    AppendMenuW(menu, MF_STRING, IDM_LOG, L"Открыть лог");
-    AppendMenuW(menu, MF_STRING, IDM_COPY, L"Копировать диагностику");
+    AppendMenuW(menu, MF_STRING, IDM_SHOW, g_s->menuOpenPanel);
+    AppendMenuW(menu, MF_STRING, IDM_LOG, g_s->menuOpenLog);
+    AppendMenuW(menu, MF_STRING, IDM_COPY, g_s->menuCopy);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDM_EXIT, L"Выход");
+    AppendMenuW(menu, MF_STRING, IDM_EXIT, g_s->menuExit);
     POINT pt{};
     GetCursorPos(&pt);
     SetForegroundWindow(g_hwnd);
@@ -399,10 +523,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         struct ButtonDef { const wchar_t *text; int id; int x; int w; };
         const ButtonDef buttons[] = {
-            {L"Копировать диагностику", IDC_COPY, 16, 190},
-            {L"Открыть лог", IDC_LOG, 216, 130},
-            {L"Обновить", IDC_REFRESH, 356, 100},
-            {L"Закрыть", IDC_CLOSE, 582, 100},
+            {g_s->btnCopy, IDC_COPY, 16, 190},
+            {g_s->btnLog, IDC_LOG, 216, 130},
+            {g_s->btnRefresh, IDC_REFRESH, 356, 100},
+            {g_s->btnClose, IDC_CLOSE, 582, 100},
         };
         for (const auto &b : buttons) {
             HWND h = CreateWindowExW(0, L"BUTTON", b.text,
@@ -436,7 +560,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         case IDC_LOG:
         case IDM_LOG:
-            OpenLogFromUi();
+            OpenLog();
             return 0;
         case IDC_REFRESH:
             RefreshUi();
@@ -486,6 +610,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     SetProcessDPIAware();
 
     const wchar_t *cmd = GetCommandLineW();
+    InitLanguage(cmd);
     const bool wantPanel = cmd && wcsstr(cmd, L"--panel") != nullptr;
     const bool wantTray = cmd && wcsstr(cmd, L"--tray") != nullptr;
     g_trayMode = wantTray && !wantPanel;

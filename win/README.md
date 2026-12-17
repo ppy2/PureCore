@@ -78,7 +78,9 @@ While ASIO is streaming, the ASIO logo icon is shown in the notification area;
 double-click it (or use the host's **Control Panel** button, which calls
 `IASIO::controlPanel()`) to open the status window. The icon disappears and the
 tray process exits few seconds after the stream stops. The tray menu has
-**Open panel**, **Open log**, **Copy diagnostics** and **Exit**.
+**Open panel**, **Open log**, **Copy diagnostics** and **Exit**. The interface
+language follows the Windows user UI language: Russian Windows shows Russian,
+all other systems show English by default.
 
 The panel is read-only diagnostics: current PCM/DSD format and rate, ASIO
 buffer size and latency, gadget queue fill, underruns/overruns/USB errors,

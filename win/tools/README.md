@@ -15,3 +15,7 @@ stream starts; the notification-area icon is shown while ASIO is streaming.
 (`IASIO::controlPanel`) and from the tray menu. The icon uses the Steinberg
 ASIO-compatible logo artwork; ASIO is a trademark and software of Steinberg
 Media Technologies GmbH.
+
+The interface language is chosen from the Windows user UI language: Russian
+Windows uses Russian, all other languages use English. For diagnostics the
+option `--lang=en` or `--lang=ru` overrides the automatic choice.
