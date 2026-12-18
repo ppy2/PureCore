@@ -106,6 +106,7 @@ static int  current_channels = 2;
 static snd_pcm_uframes_t playback_period = 1024;
 static snd_pcm_uframes_t capture_batch_frames = 512;
 static snd_pcm_uframes_t write_batch_frames = 1024;
+static snd_pcm_uframes_t prebuffer_target_frames = 16384;
 
 static void sighandler(int sig) { (void)sig; running = 0; }
 
@@ -320,6 +321,17 @@ static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t strea
             buffer_size = 65536;
     }
 
+    if (stream == SND_PCM_STREAM_PLAYBACK) {
+        /* Keep at least ~300 ms of playback slack; latency is not critical
+         * for this bridge.  Cap at 122880 frames (960 KB) to stay below
+         * the 1 MB RK I2S DMA buffer limit. */
+        snd_pcm_uframes_t slack = (snd_pcm_uframes_t)rate * 3 / 10;
+        if (slack > 122880)
+            slack = 122880;
+        if (buffer_size < slack)
+            buffer_size = slack;
+    }
+
     if ((err = snd_pcm_open(pcm, device, stream, 0)) < 0) {
         fprintf(stderr, "Cannot open %s: %s\n", device, snd_strerror(err));
         return err;
@@ -386,7 +398,8 @@ static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t strea
 
     snd_pcm_sw_params_alloca(&sw_params);
     snd_pcm_sw_params_current(*pcm, sw_params);
-    snd_pcm_sw_params_set_start_threshold(*pcm, sw_params, buffer_size / 2);
+    snd_pcm_sw_params_set_start_threshold(*pcm, sw_params,
+        (stream == SND_PCM_STREAM_PLAYBACK) ? buffer_size : buffer_size / 2);
     snd_pcm_sw_params_set_avail_min(*pcm, sw_params, avail_min);
     snd_pcm_sw_params(*pcm, sw_params);
 
@@ -559,11 +572,13 @@ static int configure_audio(unsigned int rate, int card, char **buffer, size_t *b
     snd_pcm_hw_params_get_period_size(hw, &cap_period, 0);
 
     snd_pcm_hw_params_current(pcm_playback, hw);
-    snd_pcm_uframes_t pb_period;
+    snd_pcm_uframes_t pb_period, pb_buffer;
     snd_pcm_hw_params_get_period_size(hw, &pb_period, 0);
+    snd_pcm_hw_params_get_buffer_size(hw, &pb_buffer);
 
     *period_size_out = capture_batch_frames;
     playback_period = pb_period;
+    prebuffer_target_frames = pb_buffer;
     write_batch_frames = pb_period;
     if (lrck_rate >= 600000)
         write_batch_frames = 4096;
@@ -584,9 +599,10 @@ static int configure_audio(unsigned int rate, int card, char **buffer, size_t *b
     snd_pcm_prepare(pcm_playback);
     snd_pcm_start(pcm_capture);
 
-    printf("[CONFIG] OK, capture period=%lu read=%lu, playback period=%lu write=%lu\n",
+    printf("[CONFIG] OK, capture period=%lu read=%lu, playback period=%lu write=%lu prebuf=%lu\n",
            (unsigned long)cap_period, (unsigned long)capture_batch_frames,
-           (unsigned long)pb_period, (unsigned long)write_batch_frames);
+           (unsigned long)pb_period, (unsigned long)write_batch_frames,
+           (unsigned long)prebuffer_target_frames);
     fflush(stdout);
     return 0;
 }
@@ -657,12 +673,13 @@ int main(void) {
             if (now >= next_diag) {
                 int cs = pcm_capture ? (int)snd_pcm_state(pcm_capture) : -1;
                 int ps = pcm_playback ? (int)snd_pcm_state(pcm_playback) : -1;
+                int fb = active_card >= 0 ? read_sysfs_card_int(active_card, "feedback") : -1;
                 fprintf(stderr,
-                        "[DIAG] t=%.3f active=%d rate=%u fmt=%d dsd=%d need=%d pre=%lu w=%lu x=%lu capx=%lu err=%d cst=%d pst=%d\n",
+                        "[DIAG] t=%.3f active=%d rate=%u fmt=%d dsd=%d need=%d pre=%lu w=%lu x=%lu capx=%lu err=%d cst=%d pst=%d fb=%d\n",
                         now, active_card, current_rate, current_format,
                         is_current_dsd, need_prebuffer,
                         (unsigned long)prebuf_collected, write_count,
-                        xrun_count, cap_xrun_count, consecutive_errors, cs, ps);
+                        xrun_count, cap_xrun_count, consecutive_errors, cs, ps, fb);
                 next_diag = now + 5.0;
             }
         }
@@ -708,7 +725,7 @@ int main(void) {
                         free(accum_buf);
                         accum_buf = malloc(write_batch_frames * frame_bytes);
                         accum_pos = 0;
-                        prebuf_max = pb_period * PREBUF_PERIODS;
+                        prebuf_max = prebuffer_target_frames;
                         free(prebuf);
                         prebuf = malloc(prebuf_max * frame_bytes);
                         prebuf_collected = 0;
@@ -840,7 +857,7 @@ int main(void) {
                     free(accum_buf);
                     accum_buf = malloc(write_batch_frames * frame_bytes);
                     accum_pos = 0;
-                    prebuf_max = pb_period * PREBUF_PERIODS;
+                    prebuf_max = prebuffer_target_frames;
                     free(prebuf);
                     prebuf = malloc(prebuf_max * frame_bytes);
                     prebuf_collected = 0;
@@ -885,7 +902,7 @@ int main(void) {
                             free(accum_buf);
                             accum_buf = malloc(write_batch_frames * frame_bytes);
                             accum_pos = 0;
-                            prebuf_max = pb_period * PREBUF_PERIODS;
+                            prebuf_max = prebuffer_target_frames;
                             free(prebuf);
                             prebuf = malloc(prebuf_max * frame_bytes);
                             prebuf_collected = 0;
@@ -969,7 +986,7 @@ int main(void) {
                        buffer, to_copy * frame_bytes);
                 prebuf_collected += to_copy;
 
-                if (prebuf_collected >= pb_period * PREBUF_PERIODS) {
+                if (prebuf_collected >= prebuffer_target_frames) {
                     snd_pcm_uframes_t written = 0;
                     while (written + pb_period <= prebuf_collected) {
                         snd_pcm_sframes_t wr = router_writei(
@@ -984,7 +1001,7 @@ int main(void) {
                         }
                         written += (snd_pcm_uframes_t)wr;
                     }
-                    if (written >= pb_period * PREBUF_PERIODS) {
+                    if (written >= prebuffer_target_frames) {
                         /* mmap_commit() only advances appl_ptr; unlike
                          * snd_pcm_writei() it never starts a PREPARED
                          * playback stream. Start explicitly after prefill. */
