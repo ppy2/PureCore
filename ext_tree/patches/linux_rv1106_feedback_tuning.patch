@@ -29,7 +29,7 @@
  				prm->fb_freeze = 0;
  				goto run_pi;
  			}
-@@ -396,12 +396,18 @@
+@@ -396,12 +396,19 @@
  			if (fill < 0)
  				fill += runtime->buffer_size;
  
@@ -39,16 +39,17 @@
 -			 * ~0-512 frames (one period).
 -			 * buffer_size/128 ≈ 512, matching the natural level. */
 -			target = runtime->buffer_size / 128;
-+			/* Target must match the router wake/read batch:
-+			 * uac2_router reads 512 frames below 280 kHz,
-+			 * 1024 frames at 280-599 kHz and 2048 frames
-+			 * at >= 600 kHz.  The old fixed 512-frame target
-+			 * at high rates made the PI controller wind up
-+			 * negative and slowly drain the I2S playback ring. */
++			/* Target must sit above the router's steady-state
++			 * capture fill (about 1.3x its wake batch), otherwise
++			 * the PI integrator winds negative and slowly drains
++			 * the I2S playback ring at high rates:
++			 *   512 below 280 kHz (router batch 512),
++			 *   2048 at 280-599 kHz (batch 1024),
++			 *   4096 at >= 600 kHz (batch 2048). */
 +			if (prm->srate >= 600000)
-+				target = 2048;
++				target = 4096;
 +			else if (prm->srate >= 280000)
-+				target = 1024;
++				target = 2048;
 +			else
 +				target = runtime->buffer_size / 128;
  			error = fill - target;
