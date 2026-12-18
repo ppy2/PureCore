@@ -935,9 +935,24 @@ int main(void) {
                         }
                         written += (snd_pcm_uframes_t)wr;
                     }
-                    prebuf_collected = 0;
-                    accum_pos = 0;
-                    need_prebuffer = 0;
+                    if (written >= pb_period * PREBUF_PERIODS) {
+                        /* mmap_commit() only advances appl_ptr; unlike
+                         * snd_pcm_writei() it never starts a PREPARED
+                         * playback stream. Start explicitly after prefill. */
+                        if (snd_pcm_state(pcm_playback) == SND_PCM_STATE_PREPARED) {
+                            int sr = snd_pcm_start(pcm_playback);
+                            if (sr < 0)
+                                fprintf(stderr, "[ERROR] playback start failed: %s\n",
+                                        snd_strerror(sr));
+                        }
+                        prebuf_collected = 0;
+                        accum_pos = 0;
+                        need_prebuffer = 0;
+                    } else {
+                        prebuf_collected = 0;
+                        accum_pos = 0;
+                        need_prebuffer = 1;
+                    }
                 }
                 continue;
             }
