@@ -1,0 +1,77 @@
+--- a/drivers/usb/gadget/function/u_audio.c
++++ b/drivers/usb/gadget/function/u_audio.c
+@@ -54,6 +54,7 @@
+ 	long fb_err_smooth;	/* EMA-filtered error for P-term */
+ 	unsigned long fb_freeze;/* Freeze PI for N feedback cycles */
+ 	unsigned long fb_freeze_grace;/* Grace period: suppress emergency unfreeze */
++	unsigned int fb_target;	/* Router-selected capture fill target (0=auto) */
+ 	unsigned int max_psize;	/* MaxPacketSize of endpoint */
+ 
+ 	struct usb_request **reqs;
+@@ -396,19 +397,15 @@
+ 			if (fill < 0)
+ 				fill += runtime->buffer_size;
+ 
+-			/* Target must sit above the router's steady-state
+-			 * capture fill (about 1.3x its wake batch), otherwise
+-			 * the PI integrator winds negative and slowly drains
+-			 * the I2S playback ring at high rates:
+-			 *   512 below 280 kHz (router batch 512),
+-			 *   2048 at 280-599 kHz (batch 1024),
+-			 *   4096 at >= 600 kHz (batch 2048). */
+-			if (prm->srate >= 600000)
+-				target = 4096;
+-			else if (prm->srate >= 280000)
+-				target = 2048;
+-			else
+-				target = runtime->buffer_size / 128;
++			/* Target is selected by the router from the actual
++			 * I2S playback ring fill (sysfs feedback_target).
++			 * Nonzero value overrides the default; fallback keeps
++			 * a quarter capture ring so playback never drains. */
++			{
++				unsigned int fb_t = READ_ONCE(prm->fb_target);
++				target = fb_t ? (snd_pcm_sframes_t)fb_t :
++						 (snd_pcm_sframes_t)(runtime->buffer_size / 4);
++			}
+ 			error = fill - target;
+ 
+ 			/* EMA filter: alpha=1/256, time constant ~32ms at HS.
+@@ -1847,6 +1844,29 @@
+ 	return sprintf(buf, "%lu\n", uac->c_prm.fb_freeze);
+ }
+ 
++static ssize_t fb_target_show(struct device *dev, struct device_attribute *attr,
++			      char *buf)
++{
++	struct snd_uac_chip *uac = dev_get_drvdata(dev);
++	return sprintf(buf, "%u\n", READ_ONCE(uac->c_prm.fb_target));
++}
++
++static ssize_t fb_target_store(struct device *dev, struct device_attribute *attr,
++			       const char *buf, size_t count)
++{
++	struct snd_uac_chip *uac = dev_get_drvdata(dev);
++	unsigned int val;
++
++	if (kstrtouint(buf, 10, &val))
++		return -EINVAL;
++	if (val > 65536)
++		return -EINVAL;
++	WRITE_ONCE(uac->c_prm.fb_target, val);
++	return count;
++}
++
++static DEVICE_ATTR_RW(fb_target);
++
+ static DEVICE_ATTR_RO(rate);
+ static DEVICE_ATTR_RO(format);
+ static DEVICE_ATTR_RO(channels);
+@@ -1859,6 +1879,7 @@
+ 	&dev_attr_channels.attr,
+ 	&dev_attr_feedback.attr,
+ 	&dev_attr_fb_freeze.attr,
++	&dev_attr_fb_target.attr,
+ 	NULL,
+ };
+ 

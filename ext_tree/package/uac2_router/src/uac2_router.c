@@ -107,6 +107,9 @@ static snd_pcm_uframes_t playback_period = 1024;
 static snd_pcm_uframes_t capture_batch_frames = 512;
 static snd_pcm_uframes_t write_batch_frames = 1024;
 static snd_pcm_uframes_t prebuffer_target_frames = 16384;
+static snd_pcm_uframes_t fb_target_current = 0;
+static snd_pcm_uframes_t fb_target_written = 0;
+static double next_fb_update = 0.0;
 
 static void sighandler(int sig) { (void)sig; running = 0; }
 
@@ -151,6 +154,17 @@ static int read_sysfs_card_int(int card, const char *filename) {
     if (fscanf(fp, "%d", &value) != 1) { fclose(fp); return -1; }
     fclose(fp);
     return value;
+}
+
+static int write_sysfs_card_int(int card, const char *filename, int value) {
+    char path[256];
+    snprintf(path, sizeof(path), "%s/uac_card%d/%s",
+             SYSFS_UAC2_PATH, card, filename);
+    FILE *fp = fopen(path, "w");
+    if (!fp) return -1;
+    int rc = fprintf(fp, "%d\n", value) < 0 ? -1 : 0;
+    if (fclose(fp) != 0) rc = -1;
+    return rc;
 }
 
 static int read_card_config(int card, unsigned int *rate, int *format,
@@ -294,6 +308,49 @@ static int pick_streaming_fallback(void) {
         }
     }
     return raw_best >= 0 ? raw_best : any_best;
+}
+
+/* Closed-loop feedback target: keep the I2S playback ring in its upper
+ * band.  The kernel PI still adapts pitch automatically to each host's
+ * clock; the router only moves the capture-fill setpoint (feedback_target)
+ * based on the actual playback ALSA delay. */
+static void update_feedback_target(void) {
+    if (active_card < 0 || card_is_raw(active_card) ||
+        !pcm_playback || prebuffer_target_frames == 0)
+        return;
+    double now = monotonic_seconds();
+    if (now < next_fb_update)
+        return;
+    next_fb_update = now + 0.1;
+    if (snd_pcm_state(pcm_playback) != SND_PCM_STATE_RUNNING)
+        return;
+    snd_pcm_sframes_t delay = 0;
+    if (snd_pcm_delay(pcm_playback, &delay) < 0 || delay < 0)
+        return;
+    snd_pcm_uframes_t pb = prebuffer_target_frames;
+    snd_pcm_uframes_t floor_t = capture_batch_frames * 2;
+    if (floor_t < 512)
+        floor_t = 512;
+    snd_pcm_uframes_t max_t = 32768;
+    if (max_t < floor_t)
+        max_t = floor_t;
+    if (fb_target_current < floor_t)
+        fb_target_current = floor_t;
+    if ((snd_pcm_uframes_t)delay < pb / 2) {
+        fb_target_current += 1024;
+        if (fb_target_current > max_t)
+            fb_target_current = max_t;
+    } else if ((snd_pcm_uframes_t)delay > pb * 7 / 8) {
+        if (fb_target_current > floor_t + 512)
+            fb_target_current -= 512;
+        else
+            fb_target_current = floor_t;
+    }
+    if (fb_target_current != fb_target_written) {
+        if (write_sysfs_card_int(active_card, "feedback_target",
+                                 (int)fb_target_current) == 0)
+            fb_target_written = fb_target_current;
+    }
 }
 
 /* ── PCM setup ────────────────────────────────────────────────────── */
@@ -579,6 +636,9 @@ static int configure_audio(unsigned int rate, int card, char **buffer, size_t *b
     *period_size_out = capture_batch_frames;
     playback_period = pb_period;
     prebuffer_target_frames = pb_buffer;
+    fb_target_current = 0;
+    fb_target_written = 0;
+    next_fb_update = 0.0;
     write_batch_frames = pb_period;
     if (lrck_rate >= 600000)
         write_batch_frames = 4096;
@@ -675,14 +735,16 @@ int main(void) {
                 int ps = pcm_playback ? (int)snd_pcm_state(pcm_playback) : -1;
                 int fb = active_card >= 0 ? read_sysfs_card_int(active_card, "feedback") : -1;
                 fprintf(stderr,
-                        "[DIAG] t=%.3f active=%d rate=%u fmt=%d dsd=%d need=%d pre=%lu w=%lu x=%lu capx=%lu err=%d cst=%d pst=%d fb=%d\n",
+                        "[DIAG] t=%.3f active=%d rate=%u fmt=%d dsd=%d need=%d pre=%lu w=%lu x=%lu capx=%lu err=%d cst=%d pst=%d fb=%d fbt=%lu\n",
                         now, active_card, current_rate, current_format,
                         is_current_dsd, need_prebuffer,
                         (unsigned long)prebuf_collected, write_count,
-                        xrun_count, cap_xrun_count, consecutive_errors, cs, ps, fb);
+                        xrun_count, cap_xrun_count, consecutive_errors, cs, ps, fb,
+                        (unsigned long)fb_target_current);
                 next_diag = now + 5.0;
             }
         }
+        update_feedback_target();
         /* ── No active source: wait for STREAM_STATE=ON ──────────── */
         if (active_card < 0) {
             struct pollfd pfd = { .fd = uevent_sock, .events = POLLIN };
