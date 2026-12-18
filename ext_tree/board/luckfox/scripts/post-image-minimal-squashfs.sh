@@ -15,6 +15,9 @@ mv -f $BINARIES_DIR/uboot-env.bin $BINARIES_DIR/env.img 2>/dev/null
 # Create optimized boot.img with kernel and DTB
 if [ -f "$BINARIES_DIR/zImage" ] && [ -f "$BINARIES_DIR/rv1106.dtb" ]; then
     echo "Creating optimized boot.img..."
+    # Fresh zero-filled boot.img: dd conv=notrunc would keep a stale kernel tail.
+    rm -f "$BINARIES_DIR/boot.img"
+    dd if=/dev/zero of="$BINARIES_DIR/boot.img" bs=1 count=0 seek=4194304 2>/dev/null
     # Sizes: kernel (3.5MB) + DTB (68KB) = 3600000 (0x36F240)
     dd if="$BINARIES_DIR/zImage" of="$BINARIES_DIR/boot.img" bs=3.5M count=1 conv=notrunc 2>/dev/null
     dd if="$BINARIES_DIR/rv1106.dtb" of="$BINARIES_DIR/boot.img" bs=68K seek=45 count=1 conv=notrunc 2>/dev/null

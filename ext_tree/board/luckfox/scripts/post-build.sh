@@ -14,7 +14,8 @@ cp $LINUX_DIR/arch/arm/boot/dts/rv1106_pll.dtb $BINARIES_DIR/
 cp $LINUX_DIR/arch/arm/boot/dts/rv1106_pll.dtb $TARGET_DIR/data/boot/1024_pll.dtb
 
 cd $BINARIES_DIR
-# Create boot.img with zImage and DTB
+# Create boot.img with zImage and DTB (fresh file: dd seek does not clear stale tails)
+rm -f boot.img
 dd if=/dev/zero of=boot.img bs=1 count=0 seek=4194304
 dd if=zImage of=boot.img conv=notrunc
 dd if=rv1106_pll.dtb of=boot.img bs=1 seek=3932160 conv=notrunc
