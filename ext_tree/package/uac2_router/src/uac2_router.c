@@ -347,7 +347,7 @@ static void update_feedback_target(void) {
             fb_target_current = floor_t;
     }
     if (fb_target_current != fb_target_written) {
-        if (write_sysfs_card_int(active_card, "feedback_target",
+        if (write_sysfs_card_int(active_card, "fb_target",
                                  (int)fb_target_current) == 0)
             fb_target_written = fb_target_current;
     }
