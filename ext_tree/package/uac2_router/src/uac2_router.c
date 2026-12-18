@@ -71,6 +71,22 @@
  * Without bswap → violet noise on I2S. */
 #define BSWAP32(x) __builtin_bswap32(x)
 
+/* Optional ALSA mmap transport for controlled A/B listening tests.
+ * Default 0 keeps the reference batch readi/writei path unchanged.
+ * Build with -DUAC2_ROUTER_MMAP=1 for the direct-mmap capture/playback path.
+ * Falls back per PCM device to RW access when mmap is not exposed (e.g. the
+ * I2S DSD playback path forces copy_user in the kernel). */
+#ifndef UAC2_ROUTER_MMAP
+#define UAC2_ROUTER_MMAP 0
+#endif
+#if defined(__arm__) || defined(__aarch64__)
+#define ROUTER_DSB() __asm__ __volatile__("dsb sy" ::: "memory")
+#else
+#define ROUTER_DSB() do { __sync_synchronize(); } while (0)
+#endif
+static int capture_mmap = 0;
+static int playback_mmap = 0;
+
 /* ── Globals ──────────────────────────────────────────────────────── */
 
 static volatile int running = 1;
@@ -272,7 +288,7 @@ static int pick_streaming_fallback(void) {
 
 static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t stream,
                      unsigned int rate, snd_pcm_format_t format, unsigned int channels,
-                     int is_dsd)
+                     int is_dsd, int *use_mmap_out)
 {
     snd_pcm_hw_params_t *hw_params;
     snd_pcm_sw_params_t *sw_params;
@@ -300,7 +316,30 @@ static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t strea
 
     snd_pcm_hw_params_alloca(&hw_params);
     snd_pcm_hw_params_any(*pcm, hw_params);
-    snd_pcm_hw_params_set_access(*pcm, hw_params, SND_PCM_ACCESS_RW_INTERLEAVED);
+
+    snd_pcm_access_t access = SND_PCM_ACCESS_RW_INTERLEAVED;
+    int use_mmap = 0;
+#if UAC2_ROUTER_MMAP
+    if (snd_pcm_hw_params_test_access(*pcm, hw_params,
+                                      SND_PCM_ACCESS_MMAP_INTERLEAVED) == 0) {
+        access = SND_PCM_ACCESS_MMAP_INTERLEAVED;
+        use_mmap = 1;
+    }
+#endif
+    if ((err = snd_pcm_hw_params_set_access(*pcm, hw_params, access)) < 0) {
+        if (use_mmap) {
+            access = SND_PCM_ACCESS_RW_INTERLEAVED;
+            use_mmap = 0;
+            err = snd_pcm_hw_params_set_access(*pcm, hw_params, access);
+        }
+        if (err < 0) {
+            fprintf(stderr, "Cannot set access for %s: %s\n", device, snd_strerror(err));
+            snd_pcm_close(*pcm);
+            *pcm = NULL;
+            return err;
+        }
+    }
+    if (use_mmap_out) *use_mmap_out = use_mmap;
     snd_pcm_hw_params_set_format(*pcm, hw_params, format);
     snd_pcm_hw_params_set_channels(*pcm, hw_params, channels);
     snd_pcm_hw_params_set_rate_near(*pcm, hw_params, &rate, 0);
@@ -347,6 +386,119 @@ static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t strea
     return 0;
 }
 
+#if UAC2_ROUTER_MMAP
+/* Direct ALSA mmap transport: ring buffer <-> user buffer without kernel
+ * copy_to_user/copy_from_user. Interleaved stereo 32-bit frames only. */
+static snd_pcm_sframes_t mmap_read_frames(snd_pcm_t *pcm, void *dst,
+                                          snd_pcm_uframes_t frames)
+{
+    const snd_pcm_channel_area_t *areas;
+    snd_pcm_uframes_t offset = 0;
+    snd_pcm_uframes_t contig = frames;
+
+    snd_pcm_sframes_t avail = snd_pcm_avail_update(pcm);
+    if (avail < 0)
+        return avail;
+    if (avail == 0)
+        return -EAGAIN;
+
+    int err = snd_pcm_mmap_begin(pcm, &areas, &offset, &contig);
+    if (err < 0)
+        return err;
+    snd_pcm_uframes_t n = frames;
+    if (n > contig)
+        n = contig;
+    if (n > 0) {
+        const char *src = (const char *)areas[0].addr +
+                          (areas[0].first + offset * areas[0].step) / 8;
+        memcpy(dst, src, n * I2S_CHANNELS * 4);
+    }
+    ROUTER_DSB();
+    snd_pcm_sframes_t committed = snd_pcm_mmap_commit(pcm, offset, n);
+    if (committed < 0)
+        return committed;
+    return committed;
+}
+
+static snd_pcm_sframes_t mmap_write_frames(snd_pcm_t *pcm, const void *src,
+                                           snd_pcm_uframes_t frames)
+{
+    snd_pcm_uframes_t done = 0;
+    while (done < frames) {
+        const snd_pcm_channel_area_t *areas;
+        snd_pcm_uframes_t offset = 0;
+        snd_pcm_uframes_t contig = frames - done;
+
+        snd_pcm_sframes_t avail = snd_pcm_avail_update(pcm);
+        if (avail < 0)
+            return avail;
+        if (avail == 0) {
+            int w = snd_pcm_wait(pcm, 50);
+            if (w < 0)
+                return w;
+            continue;
+        }
+
+        int err = snd_pcm_mmap_begin(pcm, &areas, &offset, &contig);
+        if (err < 0) {
+            if (err == -EAGAIN) {
+                int w = snd_pcm_wait(pcm, 50);
+                if (w < 0)
+                    return w;
+                continue;
+            }
+            return err;
+        }
+        snd_pcm_uframes_t n = frames - done;
+        if (n > contig)
+            n = contig;
+        if (n == 0) {
+            snd_pcm_mmap_commit(pcm, offset, 0);
+            int w = snd_pcm_wait(pcm, 50);
+            if (w < 0)
+                return w;
+            usleep(500);
+            continue;
+        }
+        char *dst = (char *)areas[0].addr +
+                    (areas[0].first + offset * areas[0].step) / 8;
+        memcpy(dst, (const char *)src + done * I2S_CHANNELS * 4,
+               n * I2S_CHANNELS * 4);
+        ROUTER_DSB();
+        snd_pcm_sframes_t committed = snd_pcm_mmap_commit(pcm, offset, n);
+        if (committed < 0)
+            return committed;
+        if (committed == 0) {
+            int w = snd_pcm_wait(pcm, 50);
+            if (w < 0)
+                return w;
+            usleep(500);
+            continue;
+        }
+        done += (snd_pcm_uframes_t)committed;
+    }
+    return (snd_pcm_sframes_t)done;
+}
+#endif
+
+static snd_pcm_sframes_t router_readi(void *buffer, snd_pcm_uframes_t frames)
+{
+#if UAC2_ROUTER_MMAP
+    if (capture_mmap)
+        return mmap_read_frames(pcm_capture, buffer, frames);
+#endif
+    return snd_pcm_readi(pcm_capture, buffer, frames);
+}
+
+static snd_pcm_sframes_t router_writei(const void *buffer, snd_pcm_uframes_t frames)
+{
+#if UAC2_ROUTER_MMAP
+    if (playback_mmap)
+        return mmap_write_frames(pcm_playback, buffer, frames);
+#endif
+    return snd_pcm_writei(pcm_playback, buffer, frames);
+}
+
 static void close_pcms(void) {
     if (pcm_capture)  { snd_pcm_drop(pcm_capture);  snd_pcm_close(pcm_capture);  pcm_capture  = NULL; }
     if (pcm_playback) { snd_pcm_drop(pcm_playback); snd_pcm_close(pcm_playback); pcm_playback = NULL; }
@@ -373,11 +525,13 @@ static int configure_audio(unsigned int rate, int card, char **buffer, size_t *b
     char uac_device[32];
     snprintf(uac_device, sizeof(uac_device), "hw:%d,0", card);
     if (setup_pcm(&pcm_capture, uac_device, SND_PCM_STREAM_CAPTURE,
-                  lrck_rate, I2S_FORMAT_PCM, I2S_CHANNELS, is_dsd) < 0)
+                  lrck_rate, I2S_FORMAT_PCM, I2S_CHANNELS, is_dsd,
+                  &capture_mmap) < 0)
         return -1;
 
     if (setup_pcm(&pcm_playback, I2S_CARD, SND_PCM_STREAM_PLAYBACK,
-                  lrck_rate, i2s_format, I2S_CHANNELS, is_dsd) < 0) {
+                  lrck_rate, i2s_format, I2S_CHANNELS, is_dsd,
+                  &playback_mmap) < 0) {
         close_pcms();
         return -1;
     }
@@ -714,7 +868,7 @@ int main(void) {
             }
 
             /* 4. Read available frames (non-blocking). */
-            snd_pcm_sframes_t frames = snd_pcm_readi(pcm_capture, buffer, period_size);
+            snd_pcm_sframes_t frames = router_readi(buffer, period_size);
             if (frames == -EAGAIN || frames == 0)
                 continue;
 
@@ -769,7 +923,7 @@ int main(void) {
                 if (prebuf_collected >= pb_period * PREBUF_PERIODS) {
                     snd_pcm_uframes_t written = 0;
                     while (written + pb_period <= prebuf_collected) {
-                        snd_pcm_sframes_t wr = snd_pcm_writei(pcm_playback,
+                        snd_pcm_sframes_t wr = router_writei(
                             prebuf + written * frame_bytes, pb_period);
                         if (wr < 0) {
                             if (wr == -EPIPE) {
@@ -804,7 +958,7 @@ int main(void) {
                     remaining -= to_copy;
 
                     if (accum_pos >= write_batch_frames) {
-                        snd_pcm_sframes_t wr = snd_pcm_writei(pcm_playback,
+                        snd_pcm_sframes_t wr = router_writei(
                             accum_buf, write_batch_frames);
                         accum_pos = 0;
                         if (wr > 0) {

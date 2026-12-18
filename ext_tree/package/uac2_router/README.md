@@ -148,3 +148,13 @@ pavel.pogodin@gmail.com
 
 Modification for uevent-based router: 2025
 Base implementation: UAC2 Router v2.0
+
+## Experimental A/B transport builds
+
+The default build keeps the reference batch ALSA path (`snd_pcm_readi` /
+`snd_pcm_writei`). For controlled blind A/B listening tests the same source can
+be built with `-DUAC2_ROUTER_MMAP=1`; this selects the direct ALSA mmap
+capture/playback path with an ARM `dsb sy` barrier before each commit. If a PCM
+device does not expose mmap (the kernel forces `copy_user` for the I2S DSD
+playback path), that device automatically falls back to RW access. Arbitration,
+Raw/ASIO priority, pacing and buffering logic are identical in both builds.
