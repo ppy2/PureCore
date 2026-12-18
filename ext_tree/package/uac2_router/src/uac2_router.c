@@ -36,6 +36,7 @@
 #include <sched.h>
 #include <sys/mman.h>
 #include <poll.h>
+#include <time.h>
 
 /* ── Device constants ─────────────────────────────────────────────── */
 
@@ -90,6 +91,7 @@ static int playback_mmap = 0;
 /* ── Globals ──────────────────────────────────────────────────────── */
 
 static volatile int running = 1;
+static int diag = 0;
 static snd_pcm_t *pcm_capture  = NULL;
 static snd_pcm_t *pcm_playback = NULL;
 static int  active_card = -1;
@@ -106,6 +108,12 @@ static snd_pcm_uframes_t capture_batch_frames = 512;
 static snd_pcm_uframes_t write_batch_frames = 1024;
 
 static void sighandler(int sig) { (void)sig; running = 0; }
+
+static double monotonic_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1000000000.0;
+}
 
 /* ── DSD helpers ──────────────────────────────────────────────────── */
 
@@ -182,6 +190,7 @@ struct uevent_info {
     int card;
     int stream_on;      /* 1=ON, -1=OFF, 0=not a stream event */
     int out_dir;        /* STREAM_DIRECTION=OUT seen */
+    char usb_state[64]; /* USB_STATE value for diagnostics */
 };
 
 static size_t bounded_strlen(const char *s, size_t max) {
@@ -216,6 +225,8 @@ static int parse_uevent(const char *buf, size_t len, struct uevent_info *info) {
             info->stream_on = 1;
         else if (strcmp(tok, "STREAM_STATE=OFF") == 0)
             info->stream_on = -1;
+        else if (strncmp(tok, "USB_STATE=", 10) == 0)
+            snprintf(info->usb_state, sizeof(info->usb_state), "%s", tok + 10);
         off += l + 1;
     }
     return 0;
@@ -605,6 +616,15 @@ int main(void) {
     unsigned long cap_xrun_count = 0;
     int pending_switch = -1;
     int need_reconfigure = 0;
+    double next_diag = 0.0;
+
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stderr, NULL, _IOLBF, 0);
+    {
+        const char *diag_env = getenv("PURECORE_ROUTER_DIAG");
+        if (diag_env && diag_env[0] && diag_env[0] != '0')
+            diag = 1;
+    }
 
     signal(SIGINT, sighandler);
     signal(SIGTERM, sighandler);
@@ -632,6 +652,20 @@ int main(void) {
     fflush(stdout);
 
     while (running) {
+        if (diag) {
+            double now = monotonic_seconds();
+            if (now >= next_diag) {
+                int cs = pcm_capture ? (int)snd_pcm_state(pcm_capture) : -1;
+                int ps = pcm_playback ? (int)snd_pcm_state(pcm_playback) : -1;
+                fprintf(stderr,
+                        "[DIAG] t=%.3f active=%d rate=%u fmt=%d dsd=%d need=%d pre=%lu w=%lu x=%lu capx=%lu err=%d cst=%d pst=%d\n",
+                        now, active_card, current_rate, current_format,
+                        is_current_dsd, need_prebuffer,
+                        (unsigned long)prebuf_collected, write_count,
+                        xrun_count, cap_xrun_count, consecutive_errors, cs, ps);
+                next_diag = now + 5.0;
+            }
+        }
         /* ── No active source: wait for STREAM_STATE=ON ──────────── */
         if (active_card < 0) {
             struct pollfd pfd = { .fd = uevent_sock, .events = POLLIN };
@@ -771,6 +805,10 @@ int main(void) {
                         }
                     } else if (ev.card == active_card) {
                         /* Rate/format update on the active card. */
+                        if (diag)
+                            fprintf(stderr,
+                                    "[DIAG] active uevent card %d state=%s stream=%d out=%d\n",
+                                    ev.card, ev.usb_state, ev.stream_on, ev.out_dir);
                         need_reconfigure = 1;
                     }
                 }
@@ -827,38 +865,46 @@ int main(void) {
                 need_reconfigure = 0;
                 unsigned int rate;
                 int fmt, ch;
-                if (read_card_config(active_card, &rate, &fmt, &ch) == 0 &&
-                    (rate != current_rate || fmt != current_format || ch != current_channels)) {
-                    printf("\n[CHANGE] card %d: %u/%d/%d -> %u/%d/%d\n",
-                           active_card, current_rate, current_format, current_channels,
-                           rate, fmt, ch);
-                    if (configure_audio(rate, active_card, &buffer, &buffer_size,
-                                        &period_size) == 0) {
-                        current_rate = rate;
-                        current_format = fmt;
-                        current_channels = ch;
-                        pb_period = playback_period;
-                        free(accum_buf);
-                        accum_buf = malloc(write_batch_frames * frame_bytes);
-                        accum_pos = 0;
-                        prebuf_max = pb_period * PREBUF_PERIODS;
-                        free(prebuf);
-                        prebuf = malloc(prebuf_max * frame_bytes);
-                        prebuf_collected = 0;
-                        need_prebuffer = 1;
-                        consecutive_errors = 0;
-                        if (!accum_buf || !prebuf) {
-                            fprintf(stderr, "Cannot allocate stream buffers\n");
+                if (read_card_config(active_card, &rate, &fmt, &ch) == 0) {
+                    if (diag)
+                        fprintf(stderr,
+                                "[DIAG] reconfig check card %d current=%u/%d/%d sysfs=%u/%d/%d\n",
+                                active_card, current_rate, current_format, current_channels,
+                                rate, fmt, ch);
+                    if (rate != current_rate || fmt != current_format ||
+                        ch != current_channels) {
+                        printf("\n[CHANGE] card %d: %u/%d/%d -> %u/%d/%d\n",
+                               active_card, current_rate, current_format, current_channels,
+                               rate, fmt, ch);
+                        if (configure_audio(rate, active_card, &buffer, &buffer_size,
+                                            &period_size) == 0) {
+                            current_rate = rate;
+                            current_format = fmt;
+                            current_channels = ch;
+                            pb_period = playback_period;
+                            free(accum_buf);
+                            accum_buf = malloc(write_batch_frames * frame_bytes);
+                            accum_pos = 0;
+                            prebuf_max = pb_period * PREBUF_PERIODS;
+                            free(prebuf);
+                            prebuf = malloc(prebuf_max * frame_bytes);
+                            prebuf_collected = 0;
+                            need_prebuffer = 1;
+                            consecutive_errors = 0;
+                            if (!accum_buf || !prebuf) {
+                                fprintf(stderr, "Cannot allocate stream buffers\n");
+                                close_pcms();
+                                active_card = -1;
+                            }
+                        } else {
+                            fprintf(stderr, "[CHANGE] reconfigure failed\n");
                             close_pcms();
                             active_card = -1;
                         }
-                    } else {
-                        fprintf(stderr, "[CHANGE] reconfigure failed\n");
-                        close_pcms();
-                        active_card = -1;
+                        continue;
                     }
                 }
-                continue;
+                /* Unchanged / non-rate uevent: do not skip an audio read. */
             }
 
             if (!pcm_capture || !pcm_playback || active_card < 0) {
@@ -887,6 +933,9 @@ int main(void) {
                     need_prebuffer = 1;
                     usleep(200000);
                 } else {
+                    if (diag)
+                        fprintf(stderr, "[DIAG] capture error %ld (%s)\n",
+                                (long)frames, snd_strerror((int)frames));
                     if (++consecutive_errors >= MAX_CONSECUTIVE_ERRORS) {
                         fprintf(stderr, "[ERROR] Too many capture errors (last=%ld), reopening\n",
                                 (long)frames);
