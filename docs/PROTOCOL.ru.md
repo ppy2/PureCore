@@ -76,6 +76,19 @@ GET_STATUS (версия 2) через EP0 control IN (32 байта):
 минимум 2 ASIO-блока). Это закрывает дрейф клоков ПК/I2S без изменения
 PCM/DSD-битпотока.
 
+## Цель UAC2 feedback (sysfs)
+
+Для UAC2/adaptive playback PI feedback в ядре по-прежнему автоматически
+подстраивает `pitch` под USB-часы каждого хоста. Цель заполнения
+capture-буфера задаёт роутер через `/sys/class/u_audio/uac_cardN/fb_target`
+(фреймы; `0` — fallback `buffer_size / 4`). `uac2_router` каждые 100 мс читает
+playback `snd_pcm_delay()` и поднимает `fb_target`, если I2S playback-кольцо
+заполнено ниже 50%, и опускает до `2 * capture_batch_frames`, если выше
+87.5%. Это замыкает контур по фактическому playback-кольцу и держит setpoint
+выше естественного заполнения capture-буфера; аудио-битпоток не изменяется.
+Vendor Raw/ASIO `fb_target` не использует (там работает телеметрия
+GET_STATUS, описанная ниже).
+
 ## WinUSB (Windows)
 
 Для интерфейса B включены дескрипторы Microsoft OS 1.0:

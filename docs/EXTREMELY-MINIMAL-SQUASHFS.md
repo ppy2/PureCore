@@ -71,6 +71,8 @@ next one:
    `USB_F_FS`/`USB_FUNCTIONFS` disabled; rootfs rebuilt without Dropbear,
    network scripts, SSH keys and logs, with minimal BusyBox.
 
+**Important:** when switching between the normal and minimal variants always remove `output/build/linux-custom` (as well as `output/target` and `output/build/busybox-*`): Buildroot does not notice a changed kernel config path and would otherwise keep the full kernel. The build scripts now remove it automatically.
+
 **Note for rebuilds:** when switching Buildroot between the normal and minimal
 BusyBox configurations, remove `output/build/busybox-*` and `output/target`
 before rebuilding. Buildroot may otherwise reuse the stale BusyBox `.config`

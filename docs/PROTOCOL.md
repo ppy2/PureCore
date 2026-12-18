@@ -76,6 +76,19 @@ applies phase/frequency corrections to pacing (target fill ~5 ms, minimum
 2 ASIO blocks). This closes PC/I2S clock drift without changing the PCM/DSD
 bitstream.
 
+## UAC2 feedback target (sysfs)
+
+For UAC2/adaptive playback the kernel feedback PI still adapts `pitch`
+automatically to each host's USB clock. Its capture-fill setpoint can be set
+by the router via `/sys/class/u_audio/uac_cardN/fb_target` (frames; `0` selects
+the `buffer_size / 4` fallback). `uac2_router` reads playback
+`snd_pcm_delay()` every 100 ms and raises `fb_target` when the I2S playback
+ring is below 50% full, lowering it down to `2 * capture_batch_frames` when
+above 87.5%. This closes the loop on the actual playback ring and keeps the
+setpoint above the router's natural capture fill; the audio bitstream is
+never modified. The vendor Raw/ASIO path does not use `fb_target` (it uses
+GET_STATUS queue telemetry below).
+
 ## WinUSB (Windows)
 
 Microsoft OS 1.0 descriptors are enabled for interface B:

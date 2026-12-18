@@ -73,6 +73,11 @@ SocToolKit / `upgrade_tool`, см. `docs/BUILD.ru.md`).
    `USB_F_FS`/`USB_FUNCTIONFS`; rootfs пересобран без Dropbear, сетевых
    скриптов, SSH-ключей и логов, с минимальным BusyBox.
 
+**Важно:** при переключении между полным и минимальным вариантами всегда
+удаляйте `output/build/linux-custom` (а также `output/target` и
+`output/build/busybox-*`): Buildroot не замечает смену пути конфигурации ядра
+и иначе оставит полное ядро. Скрипты сборки теперь делают это автоматически.
+
 **Замечание для пересборки:** при переключении Buildroot между обычной и
 минимальной конфигурацией BusyBox нужно удалять `output/build/busybox-*` и
 `output/target`. Иначе Buildroot может использовать устаревший `.config`

@@ -25,7 +25,7 @@ open-source Buildroot scripts and standard USB audio classes.
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
-- **Closed-loop pacing** — device queue telemetry keeps PC and I2S in sync.
+- **Closed-loop pacing** — device queue telemetry and playback-ring feedback keep PC and I2S in sync at every PCM rate.
 - **ASIO tray monitor** — while ASIO streams, a tray icon opens a read-only
   control panel with PCM/DSD format, buffer, queue fill and error counters.
 - **Optional external MCLK** — the internal PLL already sounds excellent;

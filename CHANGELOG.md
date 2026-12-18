@@ -33,6 +33,17 @@
   ASIO stream is active, brief Windows system sounds (WASAPI) no longer switch
   the I2S path; UAC2 is selected only when no Raw stream is active or after Raw
   stops.
+- **UAC2/WASAPI stability at all PCM rates (2026-12-18):** expanded
+  I2S playback reserve to about 300 ms (115712 frames at 384 kHz, 122880 at
+  DSD512) with full prefill, and added a closed feedback loop on the actual
+  playback ring fill: `u_audio` exposes `fb_target` (sysfs), and `uac2_router`
+  adjusts the capture-fill setpoint every 100 ms from `snd_pcm_delay()`.
+  This eliminates negative PI windup that slowly drained the playback ring at
+  high rates. Verified at 44.1/48/88.2/96/176.4/192/352.8/384 kHz (zero XRUN)
+  and DSD64/512.
+- Fixed mmap playback start after prefill (explicit `snd_pcm_start()`), and
+  added optional diagnostic telemetry enabled only by
+  `PURECORE_ROUTER_DIAG=1`; normal firmware writes no `/tmp` log.
 
 ## 2.0.0 — 2026-12-16
 

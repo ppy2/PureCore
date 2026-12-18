@@ -10,7 +10,7 @@ ext_tree/                BR2_EXTERNAL: board/luckfox, configs, package, patches
   board/luckfox/         rootfs overlay, init-скрипты (S98uac2, S99uac2_router)
   configs/               luckfox_pico_max_defconfig, ..._squashfs_defconfig
   package/               uac2_router, buffer_daemon
-  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, 48k alt2, MCLK)
+  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, feedback target/closed loop, 48k alt2, MCLK)
 drivers/                 f_vendor.c (исходник для патча ядра)
 build_ubifs.sh           сборка образа SPI NAND (UBIFS)
 build_squashfs.sh        сборка squashfs-варианта
