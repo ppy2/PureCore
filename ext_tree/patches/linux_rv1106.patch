@@ -1386,7 +1386,7 @@ diff -Naur --no-dereference linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/codecs/d
 diff -Naur --no-dereference linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/rockchip/rockchip_i2s_tdm.c linux-rockchip-rk-6.1-rkr6.1_modify/sound/soc/rockchip/rockchip_i2s_tdm.c
 --- linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/rockchip/rockchip_i2s_tdm.c	2025-07-03 12:59:45.000000000 +0200
 +++ linux-rockchip-rk-6.1-rkr6.1_modify/sound/soc/rockchip/rockchip_i2s_tdm.c	2026-03-12 19:34:54.538451252 +0100
-@@ -1,31 +1,46 @@
+@@ -1,31 +1,50 @@
 -// SPDX-License-Identifier: GPL-2.0-only
 -// ALSA SoC Audio Layer - Rockchip I2S/TDM Controller driver
 -
@@ -1398,12 +1398,16 @@ diff -Naur --no-dereference linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/rockchip
 -#include <linux/clk-provider.h>
 -#include <linux/delay.h>
 -#include <linux/mfd/syscon.h>
++// SPDX-License-Identifier: GPL-2.0-only
 +/* sound/soc/rockchip/rockchip_i2s_tdm.c
 + *
 + * ALSA SoC Audio Layer - Rockchip I2S/TDM Controller driver
 + *
 + * Copyright (c) 2018 Rockchip Electronics Co. Ltd.
 + * Author: Sugar Zhang <sugar.zhang@rock-chips.com>
++ * Author: Nicolas Frattaroli <frattaroli.nicolas@gmail.com>
++ *
++ * Modified 2026 by PureCore Project: DSD/PCM routing and external MCLK.
 + */
  #include <linux/module.h>
 -#include <linux/of_address.h>
@@ -1451,7 +1455,7 @@ diff -Naur --no-dereference linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/rockchip
  
  #define DRV_NAME "rockchip-i2s-tdm"
  
-@@ -33,518 +48,615 @@
+@@ -33,518 +52,615 @@
  #define HAVE_SYNC_RESET
  #endif
  
@@ -2504,7 +2508,7 @@ diff -Naur --no-dereference linux-rockchip-rk-6.1-rkr6.1_orig/sound/soc/rockchip
  }
  
  /*
-@@ -554,3024 +666,3368 @@
+@@ -554,3024 +670,3368 @@
   */
  static void rockchip_i2s_tdm_tx_fifo_padding(struct rk_i2s_tdm_dev *i2s_tdm, bool en)
  {

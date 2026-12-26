@@ -7,9 +7,17 @@ The following third-party components are **not** MIT and retain their licenses.
 ## Linux kernel patches and kernel-derived files
 
 - `ext_tree/patches/linux_rv1106*.patch`, `ext_tree/patches/uboot.patch`
+- `linux/patch/0001-ALSA-usb-audio-add-PureCore-1209-2468-QUIRK_FLAG_DSD_RAW.patch`
+- `sound/soc/rockchip/rockchip_i2s_tdm.c` — the customized I2S/TDM controller
+  driver produced by `ext_tree/patches/linux_rv1106.patch` (and the follow-up
+  feedback/MCLK patches). It is a derivative of the Rockchip
+  GPL-2.0-only driver; the original Rockchip copyright and authors are
+  preserved and the file keeps `SPDX-License-Identifier: GPL-2.0-only`.
 - `drivers/usb/gadget/function/f_vendor.c` (SPDX: `GPL-2.0+`)
-- License: **GPL-2.0** (the Linux kernel is GPL-2.0-only; the vendor function
-  file is GPL-2.0-or-later). Full text: `LICENSES/GPL-2.0.txt`.
+- License: **GPL-2.0** (the Linux kernel and the Rockchip-derived
+  `rockchip_i2s_tdm.c` driver are GPL-2.0-only; `linux/patch/...quirks...`
+  and `f_vendor.c` are GPL-2.0-or-later). Full text:
+  `LICENSES/GPL-2.0.txt`.
 - Distribution of firmware binaries containing the kernel requires the
   corresponding kernel source, these patches, the kernel configuration, and
   the GPL notices/source offer.

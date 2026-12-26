@@ -7,9 +7,16 @@
 ## Патчи ядра Linux и производные файлы ядра
 
 - `ext_tree/patches/linux_rv1106*.patch`, `ext_tree/patches/uboot.patch`
+- `linux/patch/0001-ALSA-usb-audio-add-PureCore-1209-2468-QUIRK_FLAG_DSD_RAW.patch`
+- `sound/soc/rockchip/rockchip_i2s_tdm.c` — доработанный драйвер контроллера
+  I2S/TDM, получаемый из `ext_tree/patches/linux_rv1106.patch` (и последующих
+  патчей feedback/MCLK). Это производная от драйвера Rockchip под
+  GPL-2.0-only; исходные копирайты и авторы Rockchip сохранены, файл содержит
+  `SPDX-License-Identifier: GPL-2.0-only`.
 - `drivers/usb/gadget/function/f_vendor.c` (SPDX: `GPL-2.0+`)
-- Лицензия: **GPL-2.0** (ядро Linux — GPL-2.0-only; файл vendor-функции —
-  GPL-2.0-or-later). Полный текст: `LICENSES/GPL-2.0.txt`.
+- Лицензия: **GPL-2.0** (ядро Linux и производный от Rockchip драйвер
+  `rockchip_i2s_tdm.c` — GPL-2.0-only; `linux/patch/...quirks...` и
+  `f_vendor.c` — GPL-2.0-or-later). Полный текст: `LICENSES/GPL-2.0.txt`.
 - При распространении прошивок с ядром нужно предоставить соответствующие
   исходники ядра, эти патчи, конфигурацию ядра и уведомления/предложение
   исходников по GPL.
