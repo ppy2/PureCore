@@ -5,7 +5,7 @@
 // Filename    : common/asiodrvr.h
 // Created by  : Steinberg, 05/1996
 // Description : Steinberg Audio Stream I/O Helpers
-//	c++ superclass to implement asio functionality.
+//	C++ superclass to implement ASIO functionality.
 //	From this, you can derive whatever required
 //
 //-----------------------------------------------------------------------------
@@ -16,69 +16,80 @@
 // or distributed except according to the terms contained in the LICENSE file.
 //-----------------------------------------------------------------------------
 
-#ifndef _asiodrvr_
-#define _asiodrvr_
+#pragma once
 
-// cpu and os system we are running on
+// CPU and OS system we are running on
 #include "asiosys.h"
 // basic "C" interface
 #include "asio.h"
 
 class AsioDriver;
-extern AsioDriver *getDriver();		// for generic constructor 
+extern AsioDriver* getDriver (); // for generic constructor
 
 #if WINDOWS
 #include <windows.h>
-#include "combase.h"
-#include "iasiodrv.h"
-class AsioDriver : public IASIO ,public CUnknown
+#include "common/combase.h"
+#include "common/iasiodrv.h"
+
+#define ASIO_OVERRIDE override
+
+//-----------------------------------------------------------------------------
+class AsioDriver : public IASIO, public CUnknown
 {
 public:
-	AsioDriver(LPUNKNOWN pUnk, HRESULT *phr);
+	AsioDriver (LPUNKNOWN pUnk, HRESULT* phr);
 
 	DECLARE_IUNKNOWN
 	// Factory method
-	static CUnknown *CreateInstance(LPUNKNOWN pUnk, HRESULT *phr);
+	static CUnknown* CreateInstance (LPUNKNOWN pUnk, HRESULT* phr);
 	// IUnknown
-	virtual HRESULT STDMETHODCALLTYPE NonDelegatingQueryInterface(REFIID riid,void **ppvObject);
+	HRESULT STDMETHODCALLTYPE NonDelegatingQueryInterface (REFIID riid, void** ppvObject) override;
 
 #else
 
+#define ASIO_OVERRIDE
+
+//-----------------------------------------------------------------------------
 class AsioDriver
 {
 public:
-	AsioDriver();
-#endif
-	virtual ~AsioDriver();
+	AsioDriver () {};
+#endif // WINDOWS
 
-	virtual ASIOBool init(void* sysRef);
-	virtual void getDriverName(char *name);	// max 32 bytes incl. terminating zero
-	virtual long getDriverVersion();
-	virtual void getErrorMessage(char *string);	// max 124 bytes incl.
+	virtual ~AsioDriver () {}
 
-	virtual ASIOError start();
-	virtual ASIOError stop();
+	virtual ASIOBool init (void* sysRef) ASIO_OVERRIDE { return ASIOFalse; }
+	/** name: max kASIODriverNameLength (32 bytes incl. terminating zero) */
+	virtual void getDriverName (char* name) ASIO_OVERRIDE {}
+	virtual ASIOInt32 getDriverVersion () ASIO_OVERRIDE { return 0;	}
+	/** string: max kASIOErrorMessageLength (124 bytes incl. terminating zero) */
+	virtual void getErrorMessage (char* string) ASIO_OVERRIDE {}
 
-	virtual ASIOError getChannels(long *numInputChannels, long *numOutputChannels);
-	virtual ASIOError getLatencies(long *inputLatency, long *outputLatency);
-	virtual ASIOError getBufferSize(long *minSize, long *maxSize,
-		long *preferredSize, long *granularity);
+	virtual ASIOError start () ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError stop () ASIO_OVERRIDE { return ASE_NotPresent; }
 
-	virtual ASIOError canSampleRate(ASIOSampleRate sampleRate);
-	virtual ASIOError getSampleRate(ASIOSampleRate *sampleRate);
-	virtual ASIOError setSampleRate(ASIOSampleRate sampleRate);
-	virtual ASIOError getClockSources(ASIOClockSource *clocks, long *numSources);
-	virtual ASIOError setClockSource(long reference);
+	virtual ASIOError getChannels (ASIOInt32* numInputChannels, ASIOInt32* numOutputChannels) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError getLatencies (ASIOInt32* inputLatency, ASIOInt32* outputLatency) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError getBufferSize (ASIOInt32* minSize, ASIOInt32* maxSize, ASIOInt32* preferredSize,
+	                         ASIOInt32* granularity) ASIO_OVERRIDE { return ASE_NotPresent; }
 
-	virtual ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp);
-	virtual ASIOError getChannelInfo(ASIOChannelInfo *info);
+	virtual ASIOError canSampleRate (ASIOSampleRate sampleRate) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError getSampleRate (ASIOSampleRate* sampleRate) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError setSampleRate (ASIOSampleRate sampleRate) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError getClockSources (ASIOClockSource* clocks, ASIOInt32* numSources) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError setClockSource (ASIOInt32 reference) ASIO_OVERRIDE { return ASE_NotPresent; }
 
-	virtual ASIOError createBuffers(ASIOBufferInfo *bufferInfos, long numChannels,
-		long bufferSize, ASIOCallbacks *callbacks);
-	virtual ASIOError disposeBuffers();
+	virtual ASIOError getSamplePosition (ASIOSamples* sPos, ASIOTimeStamp* tStamp) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError getChannelInfo (ASIOChannelInfo* info) ASIO_OVERRIDE { return ASE_NotPresent; }
 
-	virtual ASIOError controlPanel();
-	virtual ASIOError future(long selector, void *opt);
-	virtual ASIOError outputReady();
+	virtual ASIOError createBuffers (ASIOBufferInfo* bufferInfos, ASIOInt32 numChannels,
+	                         ASIOInt32 bufferSize, ASIOCallbacks* callbacks) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError disposeBuffers () ASIO_OVERRIDE { return ASE_NotPresent; }
+
+	virtual ASIOError controlPanel () ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError future (ASIOInt32 selector, void* opt) ASIO_OVERRIDE { return ASE_NotPresent; }
+	virtual ASIOError outputReady () ASIO_OVERRIDE { return ASE_NotPresent; }
 };
-#endif
+
+#undef ASIO_OVERRIDE
+//-----------------------------------------------------------------------------

@@ -44,6 +44,8 @@
 - Fixed mmap playback start after prefill (explicit `snd_pcm_start()`), and
   added optional diagnostic telemetry enabled only by
   `PURECORE_ROUTER_DIAG=1`; normal firmware writes no `/tmp` log.
+- Windows ASIO driver rebuilt against Steinberg ASIO SDK 2.3.5 (updated ABI
+  types and 2026 license text; wire ABI and behavior unchanged).
 
 ## 2.0.0 — 2026-12-16
 

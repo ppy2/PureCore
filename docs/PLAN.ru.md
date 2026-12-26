@@ -18,7 +18,7 @@ USB-устройство с двумя функциями:
 
 **Технологии:** RV1106 Linux 6.1 gadget configfs/FunctionFS, существующий
 `uac2_router`/DSD-тракт, MinGW-w64 для user-mode ASIO DLL, WinUSB API, ASIO
-SDK 2.3.1.
+SDK 2.3.5.
 
 ---
 

@@ -33,31 +33,31 @@ public:
     // IASIO
     ASIOBool init(void *sysRef) override;
     void getDriverName(char *name) override;
-    long getDriverVersion() override;
+    ASIOInt32 getDriverVersion() override;
     void getErrorMessage(char *string) override;
     ASIOError start() override;
     ASIOError stop() override;
-    ASIOError getChannels(long *numInputChannels, long *numOutputChannels) override;
-    ASIOError getLatencies(long *inputLatency, long *outputLatency) override;
-    ASIOError getBufferSize(long *minSize, long *maxSize, long *preferredSize,
-                            long *granularity) override;
+    ASIOError getChannels(ASIOInt32 *numInputChannels, ASIOInt32 *numOutputChannels) override;
+    ASIOError getLatencies(ASIOInt32 *inputLatency, ASIOInt32 *outputLatency) override;
+    ASIOError getBufferSize(ASIOInt32 *minSize, ASIOInt32 *maxSize, ASIOInt32 *preferredSize,
+                            ASIOInt32 *granularity) override;
     ASIOError canSampleRate(ASIOSampleRate sampleRate) override;
     ASIOError getSampleRate(ASIOSampleRate *sampleRate) override;
     ASIOError setSampleRate(ASIOSampleRate sampleRate) override;
-    ASIOError getClockSources(ASIOClockSource *clocks, long *numSources) override;
-    ASIOError setClockSource(long reference) override;
+    ASIOError getClockSources(ASIOClockSource *clocks, ASIOInt32 *numSources) override;
+    ASIOError setClockSource(ASIOInt32 reference) override;
     ASIOError getSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp) override;
     ASIOError getChannelInfo(ASIOChannelInfo *info) override;
-    ASIOError createBuffers(ASIOBufferInfo *bufferInfos, long numChannels, long bufferSize,
+    ASIOError createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                             ASIOCallbacks *callbacks) override;
     ASIOError disposeBuffers() override;
     ASIOError controlPanel() override;
-    ASIOError future(long selector, void *opt) override;
+    ASIOError future(ASIOInt32 selector, void *opt) override;
     ASIOError outputReady() override;
 
 private:
     struct OutChannel {
-        long channelNum = 0;
+        ASIOInt32 channelNum = 0;
         std::vector<uint8_t> buffer[2];
     };
 
@@ -66,7 +66,7 @@ private:
     bool launchUtility(const wchar_t *arg);
     void setError(const std::string &text);
     void log(const std::string &text);
-    bool allocateBuffers(ASIOBufferInfo *bufferInfos, long numChannels, long bufferSize,
+    bool allocateBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                          ASIOCallbacks *callbacks);
     std::wstring moduleDir() const;
     bool isDsdRate(ASIOSampleRate rate) const;
@@ -87,7 +87,7 @@ private:
     long allocatedBufferSize_ = 0;
     bool allocatedDsd_ = false;
     ASIOBufferInfo *hostBufferInfos_ = nullptr;
-    long hostNumChannels_ = 0;
+    ASIOInt32 hostNumChannels_ = 0;
     ASIOSampleRate sampleRate_ = 44100.0;
     ASIOIoFormatType ioFormat_ = kASIOPCMFormat;
     std::atomic<uint64_t> samplePosition_{0};

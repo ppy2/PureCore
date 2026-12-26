@@ -125,7 +125,7 @@ void PureCoreAsio::getDriverName(char *name)
     name[31] = 0;
 }
 
-long PureCoreAsio::getDriverVersion()
+ASIOInt32 PureCoreAsio::getDriverVersion()
 {
     return 0x00010000L;
 }
@@ -138,22 +138,22 @@ void PureCoreAsio::getErrorMessage(char *string)
     string[124] = 0;
 }
 
-ASIOError PureCoreAsio::getChannels(long *numInputChannels, long *numOutputChannels)
+ASIOError PureCoreAsio::getChannels(ASIOInt32 *numInputChannels, ASIOInt32 *numOutputChannels)
 {
     if (numInputChannels) *numInputChannels = 0;
     if (numOutputChannels) *numOutputChannels = 2;
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::getLatencies(long *inputLatency, long *outputLatency)
+ASIOError PureCoreAsio::getLatencies(ASIOInt32 *inputLatency, ASIOInt32 *outputLatency)
 {
     if (inputLatency) *inputLatency = 0;
     if (outputLatency) *outputLatency = bufferSize_ > 0 ? bufferSize_ : 512;
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::getBufferSize(long *minSize, long *maxSize, long *preferredSize,
-                                      long *granularity)
+ASIOError PureCoreAsio::getBufferSize(ASIOInt32 *minSize, ASIOInt32 *maxSize, ASIOInt32 *preferredSize,
+                                      ASIOInt32 *granularity)
 {
     if (!minSize || !maxSize || !preferredSize || !granularity) return ASE_InvalidParameter;
     const bool dsd = dsdMode();
@@ -175,7 +175,7 @@ ASIOError PureCoreAsio::getBufferSize(long *minSize, long *maxSize, long *prefer
         pref = std::clamp(pref, 1024L, 65536L);
     } else {
         pref = (pref + 7) & ~7L;
-        pref = std::clamp(pref, 256L, *maxSize);
+        pref = std::clamp(pref, 256L, (long)*maxSize);
     }
     *preferredSize = pref;
     return ASE_OK;
@@ -211,7 +211,7 @@ ASIOError PureCoreAsio::setSampleRate(ASIOSampleRate sampleRate)
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::getClockSources(ASIOClockSource *clocks, long *numSources)
+ASIOError PureCoreAsio::getClockSources(ASIOClockSource *clocks, ASIOInt32 *numSources)
 {
     if (!numSources) return ASE_InvalidParameter;
     if (*numSources <= 0) {
@@ -229,7 +229,7 @@ ASIOError PureCoreAsio::getClockSources(ASIOClockSource *clocks, long *numSource
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::setClockSource(long reference)
+ASIOError PureCoreAsio::setClockSource(ASIOInt32 reference)
 {
     return reference == 0 ? ASE_OK : ASE_InvalidParameter;
 }
@@ -269,7 +269,7 @@ ASIOError PureCoreAsio::getChannelInfo(ASIOChannelInfo *info)
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, long numChannels, long bufferSize,
+ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                                       ASIOCallbacks *callbacks)
 {
     if (!bufferInfos || !callbacks || numChannels <= 0) return ASE_InvalidParameter;
@@ -290,7 +290,7 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, long numChann
                                                                            : ASE_InvalidParameter;
 }
 
-bool PureCoreAsio::allocateBuffers(ASIOBufferInfo *bufferInfos, long numChannels, long bufferSize,
+bool PureCoreAsio::allocateBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                                    ASIOCallbacks *callbacks)
 {
     if (!bufferInfos || !callbacks || numChannels <= 0) return false;
@@ -442,7 +442,7 @@ ASIOError PureCoreAsio::controlPanel()
     return ASE_OK;
 }
 
-ASIOError PureCoreAsio::future(long selector, void *opt)
+ASIOError PureCoreAsio::future(ASIOInt32 selector, void *opt)
 {
     switch (selector) {
         case kAsioSetIoFormat: {
@@ -684,7 +684,7 @@ void PureCoreAsio::publishTelemetry(const PURECORE_STATUS *status)
         snap.device_rate = snap.asio_rate;
     }
     snap.buffer_frames = (uint32_t)(bufferSize_ > 0 ? bufferSize_ : 0);
-    long minSize = 0, maxSize = 0, preferred = 0, granularity = 0;
+    ASIOInt32 minSize = 0, maxSize = 0, preferred = 0, granularity = 0;
     if (getBufferSize(&minSize, &maxSize, &preferred, &granularity) == ASE_OK) {
         snap.min_buffer = (uint32_t)minSize;
         snap.max_buffer = (uint32_t)maxSize;

@@ -40,10 +40,10 @@ static void fillBuffer(long index)
     InterlockedIncrement(&g_callbacks);
 }
 
-static void bufferSwitch(long index, ASIOBool) { fillBuffer(index); }
+static void bufferSwitch(ASIOInt32 index, ASIOBool) { fillBuffer(index); }
 static void sampleRateDidChange(ASIOSampleRate) {}
-static long asioMessage(long, long, void *, double *) { return 0; }
-static ASIOTime *bufferSwitchTimeInfo(ASIOTime *, long index, ASIOBool)
+static ASIOInt32 asioMessage(ASIOInt32, ASIOInt32, void *, double *) { return 0; }
+static ASIOTime *bufferSwitchTimeInfo(ASIOTime *, ASIOInt32 index, ASIOBool)
 {
     fillBuffer(index);
     return nullptr;
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    long in = 0, out = 0;
+    ASIOInt32 in = 0, out = 0;
     asio->getChannels(&in, &out);
     std::printf("channels in=%ld out=%ld\n", in, out);
 
@@ -108,7 +108,7 @@ int main(int argc, char **argv)
         std::printf("future(SetIoFormat DSD)=0x%lx\n", asio->future(kAsioSetIoFormat, &fmt));
     }
 
-    long mn = 0, mx = 0, pref = 0, gran = 0;
+    ASIOInt32 mn = 0, mx = 0, pref = 0, gran = 0;
     asio->getBufferSize(&mn, &mx, &pref, &gran);
     std::printf("buffer min=%ld max=%ld preferred=%ld gran=%ld\n", mn, mx, pref, gran);
 

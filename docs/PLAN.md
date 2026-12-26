@@ -18,7 +18,7 @@ a time.
 
 **Technology:** RV1106 Linux 6.1 gadget configfs/FunctionFS, existing
 `uac2_router`/DSD path, MinGW-w64 for the user-mode ASIO DLL, WinUSB API,
-ASIO SDK 2.3.1.
+ASIO SDK 2.3.5.
 
 ---
 

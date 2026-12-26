@@ -16,250 +16,256 @@
 // or distributed except according to the terms contained in the LICENSE file.
 //-----------------------------------------------------------------------------
 
-#include <string.h>
-#include "asiosys.h"		// platform definition
+#include "asiosys.h" // platform definition first (defines IEEE754_64FLOAT)
 #include "asio.h"
+#include <cstdio>
 
 #if MAC
 #include "asiodrvr.h"
 
 #pragma export on
 
-AsioDriver *theAsioDriver = 0;
+AsioDriver* theAsioDriver = nullptr;
 
-extern "C"
-{
+extern "C" {
 
-long main()
+int main ()
 {
 	return 'ASIO';
 }
 
 #elif WINDOWS
-
-#include "windows.h"
+#include "host/asiodrivers.h"
 #include "iasiodrv.h"
-#include "asiodrivers.h"
+#include <windows.h>
 
-IASIO *theAsioDriver = 0;
-extern AsioDrivers *asioDrivers;
+IASIO* theAsioDriver = nullptr;
+extern AsioDrivers* asioDrivers;
 
 #elif SGI || SUN || BEOS || LINUX
 #include "asiodrvr.h"
-static AsioDriver *theAsioDriver = 0;
+static AsioDriver* theAsioDriver = nullptr;
 #endif
 
 //-----------------------------------------------------------------------------------------------------
-ASIOError ASIOInit(ASIODriverInfo *info)
+ASIOError ASIOInit (ASIODriverInfo* info)
 {
+	info->driverVersion = 0;
+	snprintf (info->name, sizeof (info->name), "%s", "No ASIO Driver");
+
 #if MAC || SGI || SUN || BEOS || LINUX
-	if(theAsioDriver)
+	if (theAsioDriver)
 	{
 		delete theAsioDriver;
-		theAsioDriver = 0;
-	}		
-	info->driverVersion = 0;
-	strcpy(info->name, "No ASIO Driver");
-	theAsioDriver = getDriver();
-	if(!theAsioDriver)
+		theAsioDriver = nullptr;
+	}
+	theAsioDriver = getDriver ();
+	if (!theAsioDriver)
 	{
-		strcpy(info->errorMessage, "Not enough memory for the ASIO driver!"); 
+		snprintf (info->errorMessage, sizeof (info->errorMessage), "%s", "No ASIO Driver Error");
 		return ASE_NotPresent;
 	}
-	if(!theAsioDriver->init(info->sysRef))
+	if (!theAsioDriver->init (info->sysRef))
 	{
-		theAsioDriver->getErrorMessage(info->errorMessage);
+		theAsioDriver->getErrorMessage (info->errorMessage);
 		delete theAsioDriver;
-		theAsioDriver = 0;
+		theAsioDriver = nullptr;
 		return ASE_NotPresent;
 	}
-	strcpy(info->errorMessage, "No ASIO Driver Error");
-	theAsioDriver->getDriverName(info->name);
-	info->driverVersion = theAsioDriver->getDriverVersion();
-	return ASE_OK;
-
 #else
-
-	info->driverVersion = 0;
-	strcpy(info->name, "No ASIO Driver");
-	if(theAsioDriver)	// must be loaded!
+	if (!theAsioDriver) // must be loaded!
+		return ASE_NotPresent;
+	
+	if (!theAsioDriver->init (info->sysRef))
 	{
-		if(!theAsioDriver->init(info->sysRef))
-		{
-			theAsioDriver->getErrorMessage(info->errorMessage);
-			theAsioDriver = 0;
-			return ASE_NotPresent;
-		}		
-
-		strcpy(info->errorMessage, "No ASIO Driver Error");
-		theAsioDriver->getDriverName(info->name);
-		info->driverVersion = theAsioDriver->getDriverVersion();
-		return ASE_OK;
+		theAsioDriver->getErrorMessage (info->errorMessage);
+		theAsioDriver = nullptr;
+		return ASE_NotPresent;
 	}
-	return ASE_NotPresent;
+#endif // !MAC
+	snprintf (info->errorMessage, sizeof (info->errorMessage), "%s", "No ASIO Driver Error");
+	theAsioDriver->getDriverName (info->name);
+	info->driverVersion = theAsioDriver->getDriverVersion ();
 
-#endif	// !MAC
+	return ASE_OK;
 }
 
-ASIOError ASIOExit(void)
+//------------------------------------------------------------------------
+ASIOError ASIOExit ()
 {
-	if(theAsioDriver)
+	if (theAsioDriver)
 	{
 #if WINDOWS
-		asioDrivers->removeCurrentDriver();
+		asioDrivers->removeCurrentDriver ();
 #else
 		delete theAsioDriver;
 #endif
-	}		
-	theAsioDriver = 0;
+	}
+	theAsioDriver = nullptr;
 	return ASE_OK;
 }
 
-ASIOError ASIOStart(void)
+//------------------------------------------------------------------------
+ASIOError ASIOStart ()
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->start();
+	return theAsioDriver->start ();
 }
 
-ASIOError ASIOStop(void)
+//------------------------------------------------------------------------
+ASIOError ASIOStop ()
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->stop();
+	return theAsioDriver->stop ();
 }
 
-ASIOError ASIOGetChannels(long *numInputChannels, long *numOutputChannels)
+//------------------------------------------------------------------------
+ASIOError ASIOGetChannels (ASIOInt32* numInputChannels, ASIOInt32* numOutputChannels)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
 		*numInputChannels = *numOutputChannels = 0;
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->getChannels(numInputChannels, numOutputChannels);
+	return theAsioDriver->getChannels (numInputChannels, numOutputChannels);
 }
 
-ASIOError ASIOGetLatencies(long *inputLatency, long *outputLatency)
+//------------------------------------------------------------------------
+ASIOError ASIOGetLatencies (ASIOInt32* inputLatency, ASIOInt32* outputLatency)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
 		*inputLatency = *outputLatency = 0;
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->getLatencies(inputLatency, outputLatency);
+	return theAsioDriver->getLatencies (inputLatency, outputLatency);
 }
 
-ASIOError ASIOGetBufferSize(long *minSize, long *maxSize, long *preferredSize, long *granularity)
+//------------------------------------------------------------------------
+ASIOError ASIOGetBufferSize (ASIOInt32* minSize, ASIOInt32* maxSize, ASIOInt32* preferredSize, ASIOInt32* granularity)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
 		*minSize = *maxSize = *preferredSize = *granularity = 0;
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->getBufferSize(minSize, maxSize, preferredSize, granularity);
+	return theAsioDriver->getBufferSize (minSize, maxSize, preferredSize, granularity);
 }
 
-ASIOError ASIOCanSampleRate(ASIOSampleRate sampleRate)
+//------------------------------------------------------------------------
+ASIOError ASIOCanSampleRate (ASIOSampleRate sampleRate)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->canSampleRate(sampleRate);
+	return theAsioDriver->canSampleRate (sampleRate);
 }
 
-ASIOError ASIOGetSampleRate(ASIOSampleRate *currentRate)
+//------------------------------------------------------------------------
+ASIOError ASIOGetSampleRate (ASIOSampleRate* currentRate)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->getSampleRate(currentRate);
+	return theAsioDriver->getSampleRate (currentRate);
 }
 
-ASIOError ASIOSetSampleRate(ASIOSampleRate sampleRate)
+//------------------------------------------------------------------------
+ASIOError ASIOSetSampleRate (ASIOSampleRate sampleRate)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->setSampleRate(sampleRate);
+	return theAsioDriver->setSampleRate (sampleRate);
 }
 
-ASIOError ASIOGetClockSources(ASIOClockSource *clocks, long *numSources)
+//------------------------------------------------------------------------
+ASIOError ASIOGetClockSources (ASIOClockSource* clocks, ASIOInt32* numSources)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
 		*numSources = 0;
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->getClockSources(clocks, numSources);
+	return theAsioDriver->getClockSources (clocks, numSources);
 }
 
-ASIOError ASIOSetClockSource(long reference)
+//------------------------------------------------------------------------
+ASIOError ASIOSetClockSource (ASIOInt32 reference)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->setClockSource(reference);
+	return theAsioDriver->setClockSource (reference);
 }
 
-ASIOError ASIOGetSamplePosition(ASIOSamples *sPos, ASIOTimeStamp *tStamp)
+//------------------------------------------------------------------------
+ASIOError ASIOGetSamplePosition (ASIOSamples* sPos, ASIOTimeStamp* tStamp)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->getSamplePosition(sPos, tStamp);
+	return theAsioDriver->getSamplePosition (sPos, tStamp);
 }
 
-ASIOError ASIOGetChannelInfo(ASIOChannelInfo *info)
+//------------------------------------------------------------------------
+ASIOError ASIOGetChannelInfo (ASIOChannelInfo* info)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
 		info->channelGroup = -1;
 		info->type = ASIOSTInt16MSB;
-		strcpy(info->name, "None");
+		snprintf (info->name, sizeof (info->name), "%s", "None");
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->getChannelInfo(info);
+	return theAsioDriver->getChannelInfo (info);
 }
 
-ASIOError ASIOCreateBuffers(ASIOBufferInfo *bufferInfos, long numChannels,
-	long bufferSize, ASIOCallbacks *callbacks)
+//------------------------------------------------------------------------
+ASIOError ASIOCreateBuffers (ASIOBufferInfo* bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
+                             ASIOCallbacks* callbacks)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 	{
-		ASIOBufferInfo *info = bufferInfos;
-		for(long i = 0; i < numChannels; i++, info++)
-			info->buffers[0] = info->buffers[1] = 0;
+		ASIOBufferInfo* info = bufferInfos;
+		for (ASIOInt32 i = 0; i < numChannels; i++, info++)
+			info->buffers[0] = info->buffers[1] = nullptr;
 		return ASE_NotPresent;
 	}
-	return theAsioDriver->createBuffers(bufferInfos, numChannels, bufferSize, callbacks);
+	return theAsioDriver->createBuffers (bufferInfos, numChannels, bufferSize, callbacks);
 }
 
-ASIOError ASIODisposeBuffers(void)
+//------------------------------------------------------------------------
+ASIOError ASIODisposeBuffers ()
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->disposeBuffers();
+	return theAsioDriver->disposeBuffers ();
 }
 
-ASIOError ASIOControlPanel(void)
+//------------------------------------------------------------------------
+ASIOError ASIOControlPanel ()
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->controlPanel();
+	return theAsioDriver->controlPanel ();
 }
 
-ASIOError ASIOFuture(long selector, void *opt)
+//------------------------------------------------------------------------
+ASIOError ASIOFuture (ASIOInt32 selector, void* opt)
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->future(selector, opt);
+	return theAsioDriver->future (selector, opt);
 }
 
-ASIOError ASIOOutputReady(void)
+//------------------------------------------------------------------------
+ASIOError ASIOOutputReady ()
 {
-	if(!theAsioDriver)
+	if (!theAsioDriver)
 		return ASE_NotPresent;
-	return theAsioDriver->outputReady();
+	return theAsioDriver->outputReady ();
 }
 
 #if MAC
-}	// extern "C"
+} // extern "C"
 #pragma export off
 #endif
-
-
+//------------------------------------------------------------------------
