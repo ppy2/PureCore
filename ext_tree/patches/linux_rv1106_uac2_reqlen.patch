@@ -1,0 +1,29 @@
+--- a/drivers/usb/gadget/function/u_audio.c	2026-12-28 20:53:48.542070928 +0300
++++ b/drivers/usb/gadget/function/u_audio.c	2026-12-28 20:53:48.542070928 +0300
+@@ -971,7 +971,25 @@
+ 		return ret;
+ 	}
+ 
+-	req_len = audio_dev->out_req_len ? audio_dev->out_req_len : ep->maxpacket;
++	if (audio_dev->out_req_len) {
++		req_len = audio_dev->out_req_len;
++	} else {
++		/* High-bandwidth isochronous endpoints encode the additional
++		 * transactions in wMaxPacketSize bits 12:11; ep->maxpacket only
++		 * carries the base size.  A 3072-byte HS endpoint (0x1400) has
++		 * ep->maxpacket == 1024, which truncates 8ch/384k packets
++		 * (1536 bytes per microframe).  Size requests for the full
++		 * high-bandwidth packet. */
++		unsigned int ep_max = ep->maxpacket;
++		if (ep->desc) {
++			unsigned int m = usb_endpoint_maxp_mult(ep->desc);
++			if (m > 1 && m <= 3)
++				ep_max = usb_endpoint_maxp(ep->desc) * m;
++		}
++		if (ep_max < ep->maxpacket)
++			ep_max = ep->maxpacket;
++		req_len = ep_max;
++	}
+ 
+ 	prm->ep_enabled = true;
+ 	ret = usb_ep_enable(ep);
