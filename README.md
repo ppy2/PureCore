@@ -23,6 +23,9 @@ open-source Buildroot scripts and standard USB audio classes.
   in-box WinUSB; no kernel-mode driver, no signing, no `testsigning`.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
+- **8-channel PCM via ASIO** — 2/4/6/8 output channels through WinUSB
+  (up to 192 kHz for more than two channels); UAC2/WASAPI stays stereo
+  44.1–768 kHz and DSD stays stereo.
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
@@ -37,7 +40,9 @@ open-source Buildroot scripts and standard USB audio classes.
   their own licenses; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)).
 
 **Good to know:** native DSD on Windows requires PureCore ASIO; WASAPI is
-PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously.
+PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. Multichannel
+PCM (2/4/6/8 channels, up to 192 kHz above stereo) is available through ASIO;
+UAC2/WASAPI and Linux ALSA remain stereo.
 
 ## How it works
 

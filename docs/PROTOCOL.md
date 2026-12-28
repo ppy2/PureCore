@@ -26,6 +26,7 @@ automatically switches I2S to this source (same as UAC2).
 | 0x11 | START | — | none | ack (stream is controlled by alt setting) |
 | 0x12 | STOP | — | none | ack |
 | 0x13 | GET_STATUS | — | IN 32 bytes | status (magic `PURE`, version, state, rate, format) |
+| 0x14 | SET_CHANNELS | `2`, `4`, `6` or `8` | none | PCM channel count for the next SET_FORMAT (alt 0 only; default 2) |
 
 `idx` tables:
 - PCM (`fmt=0`): `0=44100, 1=48000, 2=88200, 3=96000, 4=176400, 5=192000,
@@ -40,9 +41,16 @@ overwrite sysfs `rate` with the LRCK value — the vendor raw function uses
 `raw_format_locked` (patch `linux_rv1106_raw_dsd_rate.patch`), otherwise the
 router treats DSD as PCM.
 
+`SET_CHANNELS` selects PCM width for the following `SET_FORMAT` and resets to
+2 after that format request (and when alt 0 is selected). Multichannel PCM
+(4/6/8 channels) is accepted up to 192 kHz; higher PCM rates are stereo only.
+DSD is always stereo (8 bytes per LRCK frame), regardless of a previous PCM
+channel selection.
+
 ## Audio stream (Bulk OUT)
 
-- PCM: stereo, signed 32-bit little-endian, 8 bytes/frame.
+- PCM: 2/4/6/8 interleaved channels, signed 32-bit little-endian;
+  `4 * channels` bytes/frame. 4/6/8-channel PCM is limited to 192 kHz.
 - DSD: stereo, 4 bytes MSB-first per channel (8 bytes/LRCK frame), as in
   UAC2 alt 2 (BSWAP32 on the router side).
 - The device accepts 4096-byte bulk requests (16 in-flight); data goes into

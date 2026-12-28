@@ -1,0 +1,168 @@
+--- a/drivers/usb/gadget/function/u_audio.c	2026-12-26 13:04:09.368082123 +0300
++++ b/drivers/usb/gadget/function/u_audio.c	2026-12-28 14:51:49.413721736 +0300
+@@ -553,10 +553,19 @@
+ 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+ 		runtime->hw.formats = uac_ssize_to_fmt(p_ssize);
+ 		runtime->hw.channels_min = num_channels(p_chmask);
++		runtime->hw.channels_max = runtime->hw.channels_min;
+ 		prm = &uac->p_prm;
+ 	} else {
+ 		runtime->hw.formats = uac_ssize_to_fmt(c_ssize);
+ 		runtime->hw.channels_min = num_channels(c_chmask);
++		runtime->hw.channels_max = runtime->hw.channels_min;
++		/* Vendor raw PCM can select 2/4/6/8 channels dynamically via
++		 * f_vendor SET_CHANNELS/SET_FORMAT; its u_audio params advertise
++		 * c_chmask=0xff (8 lanes).  UAC2 c_chmask=3 stays fixed stereo. */
++		if (num_channels(c_chmask) > 2) {
++			runtime->hw.channels_min = 2;
++			runtime->hw.channels_max = num_channels(c_chmask);
++		}
+ 		prm = &uac->c_prm;
+ 	}
+ 
+@@ -564,14 +573,15 @@
+ 					/ runtime->hw.periods_min;
+ 	runtime->hw.rate_min = prm->srate;
+ 	runtime->hw.rate_max = runtime->hw.rate_min;
+-	runtime->hw.channels_max = runtime->hw.channels_min;
+ 
+ 	snd_pcm_hw_constraint_integer(runtime, SNDRV_PCM_HW_PARAM_PERIODS);
+ 
+-	/* Initialize static sysfs attributes (format and channels are fixed in UAC2 config) */
++	/* Initialize static sysfs attributes (format and channels are fixed in UAC2 config). */
+ 	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+ 		uac->current_format = c_ssize;
+-		uac->current_channels = num_channels(c_chmask);
++		/* For vendor raw, SET_FORMAT selects channels before capture opens. */
++		if (!uac->raw_format_locked)
++			uac->current_channels = num_channels(c_chmask);
+ 	} else {
+ 		uac->current_format = p_ssize;
+ 		uac->current_channels = num_channels(p_chmask);
+--- a/drivers/usb/gadget/function/f_vendor.c	2026-12-26 13:04:08.036049813 +0300
++++ b/drivers/usb/gadget/function/f_vendor.c	2026-12-28 14:53:54.176805288 +0300
+@@ -3,8 +3,8 @@
+  * PureCore vendor-specific raw audio function.
+  *
+  * Second function of the composite gadget.  It exposes a virtual ALSA
+- * capture card (via the u_audio framework) and receives raw stereo frames
+- * through a bulk OUT endpoint.  The host selects the format/rate with a
++ * capture card (via the u_audio framework) and receives raw PCM/DSD frames
++ * through a bulk OUT endpoint (stereo DSD, 2/4/6/8-channel PCM).  The host selects the format/rate with a
+  * vendor control request; the userspace uac2_router listens to the
+  * uac_cardN uevents and automatically switches the I2S path to the
+  * active USB function.
+@@ -46,10 +46,15 @@
+ #define VENDOR_REQ_START	0x11
+ #define VENDOR_REQ_STOP		0x12
+ #define VENDOR_REQ_GET_STATUS	0x13
++#define VENDOR_REQ_SET_CHANNELS	0x14
+ 
+ #define VENDOR_FMT_PCM		0
+ #define VENDOR_FMT_DSD		1
+ 
++#define VENDOR_MIN_CHANNELS	2
++#define VENDOR_MAX_CHANNELS	8
++#define VENDOR_MULTICH_MAX_RATE	192000
++
+ /* DeviceInterfaceGUID exposed to Windows via MS OS 1.0 descriptors. */
+ #define VENDOR_WINUSB_GUID	"{4C1E9A72-6B3D-4F58-A2E7-9D0C5B8F1A36}"
+ 
+@@ -186,6 +191,7 @@
+ 	unsigned int raw_rate;
+ 	unsigned int format;
+ 	unsigned int channels;
++	unsigned int next_channels;
+ 
+ 	/* MS OS 1.0 descriptors: WINUSB compatible ID + DeviceInterfaceGUID */
+ 	char ext_compat_id[16];
+@@ -261,6 +267,18 @@
+ 		return -EOPNOTSUPP;
+ 
+ 	switch (ctrl->bRequest) {
++	case VENDOR_REQ_SET_CHANNELS:
++		if ((ctrl->bRequestType & USB_DIR_IN) || w_length != 0)
++			return -EINVAL;
++		if (v->alt != 0)
++			return -EBUSY;
++		if (w_value != 2 && w_value != 4 &&
++		    w_value != 6 && w_value != 8)
++			return -EINVAL;
++		v->next_channels = w_value;
++		value = 0;
++		break;
++
+ 	case VENDOR_REQ_SET_FORMAT:
+ 		if ((ctrl->bRequestType & USB_DIR_IN) || w_length != 0)
+ 			return -EINVAL;
+@@ -283,14 +301,29 @@
+ 				return -EINVAL;
+ 			}
+ 
++			if (fmt == VENDOR_FMT_PCM) {
++				v->channels = v->next_channels;
++				if (v->channels > 2 &&
++				    raw_rate > VENDOR_MULTICH_MAX_RATE) {
++					dev_info(&cdev->gadget->dev,
++						 "vendor: %u-ch PCM rejected at %u Hz (max %u)\n",
++						 v->channels, raw_rate,
++						 VENDOR_MULTICH_MAX_RATE);
++					return -EINVAL;
++				}
++			} else {
++				/* DSD stays stereo; reject a previously selected multichannel PCM layout. */
++				v->channels = 2;
++			}
++			/* SET_CHANNELS applies to one following SET_FORMAT only. */
++			v->next_channels = 2;
+ 			v->raw_rate = raw_rate;
+ 			v->format = fmt;
+-			v->channels = 2;
+ 			u_audio_set_raw_format(&v->g_audio, raw_rate,
+ 					       alsa_rate, 4, v->channels);
+ 			dev_info(&cdev->gadget->dev,
+-				 "vendor: format %u rate %u (ALSA LRCK %u)\n",
+-				 fmt, raw_rate, alsa_rate);
++				 "vendor: format %u rate %u ch %u (ALSA LRCK %u)\n",
++				 fmt, raw_rate, v->channels, alsa_rate);
+ 			value = 0;
+ 		}
+ 		break;
+@@ -385,6 +418,7 @@
+ 			usb_ep_disable(agdev->in_ep);
+ 			v->in_enabled = false;
+ 		}
++		v->next_channels = 2;
+ 		dev_info(&gadget->dev, "vendor: stream OFF\n");
+ 	}
+ 
+@@ -412,6 +446,7 @@
+ 		v->in_enabled = false;
+ 	}
+ 	v->alt = 0;
++	v->next_channels = 2;
+ }
+ 
+ static void vendor_unbind(struct usb_configuration *c, struct usb_function *f)
+@@ -469,10 +504,12 @@
+ 	v->raw_rate = 48000;
+ 	v->format = VENDOR_FMT_PCM;
+ 	v->channels = 2;
++	v->next_channels = 2;
+ 
+ 	memset(&agdev->params, 0, sizeof(agdev->params));
+ 	agdev->params.p_chmask = 0;
+-	agdev->params.c_chmask = 3;
++	/* Advertise 8 capture channels; u_audio allows selecting 2/4/6/8. */
++	agdev->params.c_chmask = 0xff;
+ 	agdev->params.c_ssize = 4;
+ 	agdev->params.c_srates[0] = 44100;
+ 	agdev->params.c_srates[1] = 48000;
+@@ -555,6 +592,7 @@
+ 	v->raw_rate = 48000;
+ 	v->format = VENDOR_FMT_PCM;
+ 	v->channels = 2;
++	v->next_channels = 2;
+ 	vendor_init_os_desc(v);
+ 
+ 	return &agdev->func;

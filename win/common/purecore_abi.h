@@ -10,10 +10,12 @@
  *   alt 0 - idle
  *   alt 1 - streaming: bulk OUT (audio) + bulk IN (status)
  *
- * Wire audio is interleaved stereo 32-bit frames:
- *   PCM: signed 32-bit little-endian samples, wire rate = sample rate.
- *   DSD: four MSB-first DSD bytes per 32-bit word per channel, wire rate =
- *        bitrate / 32 (one 8-byte L/R frame per LRCK).
+ * Wire audio is interleaved 32-bit frames:
+ *   PCM: signed 32-bit little-endian samples; 2/4/6/8 channels (channel count
+ *        selected by SET_CHANNELS, default 2), wire rate = sample rate.
+ *        Multichannel PCM is limited to 192 kHz by the I2S clock budget.
+ *   DSD: stereo only, four MSB-first DSD bytes per 32-bit word per channel,
+ *        wire rate = bitrate / 32 (one 8-byte L/R frame per LRCK).
  */
 
 #ifndef PURECORE_ABI_H
@@ -28,8 +30,11 @@
 
 #define PURECORE_MAX_PCM_RATES 16
 #define PURECORE_MAX_DSD_RATES 8
-#define PURECORE_CHANNELS 2
-#define PURECORE_BYTES_PER_FRAME 8
+#define PURECORE_MAX_CHANNELS 8
+#define PURECORE_CHANNELS PURECORE_MAX_CHANNELS
+#define PURECORE_BYTES_PER_SAMPLE 4
+#define PURECORE_BYTES_PER_FRAME (PURECORE_MAX_CHANNELS * PURECORE_BYTES_PER_SAMPLE)
+#define PURECORE_MULTICH_MAX_RATE 192000
 
 /* DeviceInterfaceGUID advertised by the gadget via MS OS 1.0 descriptors. */
 #define PURECORE_WINUSB_GUID_STR L"{4C1E9A72-6B3D-4F58-A2E7-9D0C5B8F1A36}"
@@ -41,6 +46,7 @@ static const GUID PURECORE_WINUSB_GUID = {
 #define PURECORE_REQ_START        0x11
 #define PURECORE_REQ_STOP         0x12
 #define PURECORE_REQ_GET_STATUS   0x13
+#define PURECORE_REQ_SET_CHANNELS 0x14 /* wValue = 2/4/6/8; no data */
 
 #define PURECORE_FMT_PCM          0
 #define PURECORE_FMT_DSD          1
@@ -68,12 +74,13 @@ typedef struct _PURECORE_CAPS {
 } PURECORE_CAPS, *PPURECORE_CAPS;
 
 #define PURECORE_CAP_DSD 0x00000001UL
+#define PURECORE_CAP_MULTICHANNEL 0x00000002UL
 
 typedef struct _PURECORE_OPEN {
     ULONG abi_version;
     ULONG sample_rate; /* ASIO rate: PCM Hz or DSD bit rate */
     ULONG dsd;         /* 0 = PCM, 1 = native DSD */
-    ULONG reserved;
+    ULONG channels;    /* PCM: 2/4/6/8 (0 = legacy stereo); DSD: 2 */
 } PURECORE_OPEN, *PPURECORE_OPEN;
 
 typedef struct _PURECORE_WRITE_RESULT {

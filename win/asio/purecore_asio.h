@@ -88,6 +88,7 @@ private:
     bool allocatedDsd_ = false;
     ASIOBufferInfo *hostBufferInfos_ = nullptr;
     ASIOInt32 hostNumChannels_ = 0;
+    unsigned int wireChannels_ = 2;
     ASIOSampleRate sampleRate_ = 44100.0;
     ASIOIoFormatType ioFormat_ = kASIOPCMFormat;
     std::atomic<uint64_t> samplePosition_{0};

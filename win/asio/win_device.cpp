@@ -123,9 +123,9 @@ public:
         if (!caps) return false;
         std::memset(caps, 0, sizeof(*caps));
         caps->abi_version = PURECORE_ABI_VERSION;
-        caps->flags = PURECORE_CAP_DSD;
-        caps->channels = PURECORE_CHANNELS;
-        caps->bytes_per_frame = PURECORE_BYTES_PER_FRAME;
+        caps->flags = PURECORE_CAP_DSD | PURECORE_CAP_MULTICHANNEL;
+        caps->channels = PURECORE_MAX_CHANNELS;
+        caps->bytes_per_frame = PURECORE_MAX_CHANNELS * PURECORE_BYTES_PER_SAMPLE;
         caps->num_pcm_rates = (ULONG)(sizeof(kPcmRates) / sizeof(kPcmRates[0]));
         for (ULONG i = 0; i < caps->num_pcm_rates; ++i) caps->pcm_rates[i] = kPcmRates[i];
         caps->num_dsd_rates = (ULONG)(sizeof(kDsdRates) / sizeof(kDsdRates[0]));
@@ -148,7 +148,13 @@ public:
         int idx;
         ULONG wireRate;
         UCHAR fmt;
+        ULONG channels = open.channels ? open.channels : 2;
         if (open.dsd) {
+            if (channels != 2) {
+                setErr(err, errLen, "DSD supports stereo only (%lu channels requested)",
+                       (unsigned long)channels);
+                return false;
+            }
             idx = findRateIndex(open.sample_rate, kDsdRates,
                                 sizeof(kDsdRates) / sizeof(kDsdRates[0]));
             if (idx < 0) {
@@ -158,6 +164,19 @@ public:
             wireRate = open.sample_rate / 32;
             fmt = PURECORE_FMT_DSD;
         } else {
+            if (channels != 2 && channels != 4 && channels != 6 && channels != 8) {
+                setErr(err, errLen, "unsupported PCM channel count %lu",
+                       (unsigned long)channels);
+                return false;
+            }
+            if (channels > 2 && open.sample_rate > PURECORE_MULTICH_MAX_RATE) {
+                setErr(err, errLen,
+                       "%lu-channel PCM is limited to %lu Hz (requested %lu)",
+                       (unsigned long)channels,
+                       (unsigned long)PURECORE_MULTICH_MAX_RATE,
+                       (unsigned long)open.sample_rate);
+                return false;
+            }
             idx = findRateIndex(open.sample_rate, kPcmRates,
                                 sizeof(kPcmRates) / sizeof(kPcmRates[0]));
             if (idx < 0) {
@@ -166,6 +185,24 @@ public:
             }
             wireRate = open.sample_rate;
             fmt = PURECORE_FMT_PCM;
+        }
+
+        if (channels != 2) {
+            WINUSB_SETUP_PACKET chSetup{};
+            chSetup.RequestType = 0x41; /* OUT | VENDOR | INTERFACE */
+            chSetup.Request = PURECORE_REQ_SET_CHANNELS;
+            chSetup.Value = (USHORT)channels;
+            chSetup.Index = interfaceNumber_;
+            chSetup.Length = 0;
+            ULONG chTransferred = 0;
+            if (!WinUsb_ControlTransfer(winusb_, chSetup, nullptr, 0,
+                                        &chTransferred, nullptr)) {
+                setErr(err, errLen,
+                       "SET_CHANNELS(%lu) failed (error %lu)",
+                       (unsigned long)channels,
+                       (unsigned long)GetLastError());
+                return false;
+            }
         }
 
         WINUSB_SETUP_PACKET setup{};
@@ -210,6 +247,8 @@ public:
 
         deviceRate_ = wireRate;
         dsd_ = open.dsd != 0;
+        channels_ = channels;
+        bytesPerFrame_ = channels_ * PURECORE_BYTES_PER_SAMPLE;
         framesWritten_ = 0;
         underruns_ = 0;
         overruns_ = 0;
@@ -247,8 +286,9 @@ public:
             setErr(err, errLen, "ASIO stream is not open");
             return false;
         }
-        if (!data || (bytes % PURECORE_BYTES_PER_FRAME) != 0) {
-            setErr(err, errLen, "invalid write block (%lu bytes)", (unsigned long)bytes);
+        if (!data || (bytes % bytesPerFrame_) != 0) {
+            setErr(err, errLen, "invalid write block (%lu bytes, frame=%lu)",
+                   (unsigned long)bytes, (unsigned long)bytesPerFrame_);
             return false;
         }
         DWORD written = 0;
@@ -260,13 +300,13 @@ public:
                    (unsigned long)GetLastError());
             return false;
         }
-        if ((written % PURECORE_BYTES_PER_FRAME) != 0) {
-            setErr(err, errLen, "short/misaligned bulk write (%lu bytes)",
-                   (unsigned long)written);
+        if ((written % bytesPerFrame_) != 0) {
+            setErr(err, errLen, "short/misaligned bulk write (%lu bytes, frame=%lu)",
+                   (unsigned long)written, (unsigned long)bytesPerFrame_);
             return false;
         }
         result.accepted_bytes = written;
-        framesWritten_ += written / PURECORE_BYTES_PER_FRAME;
+        framesWritten_ += written / bytesPerFrame_;
         uint64_t played = playedNow();
         result.queued_frames = captureActive_.load() ? queuedFrames_.load()
             : (ULONG)(framesWritten_ > played ? framesWritten_ - played : 0);
@@ -592,6 +632,8 @@ private:
     bool streaming_ = false;
     bool dsd_ = false;
     ULONG deviceRate_ = 44100;
+    ULONG channels_ = 2;
+    ULONG bytesPerFrame_ = 2 * PURECORE_BYTES_PER_SAMPLE;
     uint64_t framesWritten_ = 0;
     double startTime_ = 0;
     double clockFrames_ = 0;

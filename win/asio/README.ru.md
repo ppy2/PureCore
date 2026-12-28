@@ -2,8 +2,9 @@
 
 > English version: [README.md](README.md)
 
-User-mode `PureCoreASIO.dll`: COM IASIO + транспорт WinUSB. Здесь же лежат
-заголовки ASIO SDK.
+User-mode `PureCoreASIO.dll`: COM IASIO + транспорт WinUSB. Здесь же лежат заголовки ASIO SDK.
+
+Драйвер предоставляет 8 выходных каналов. PCM поддерживает 2/4/6/8 чередующихся 32-битных канала (до 192 кГц при выборе более двух каналов); DSD64–512 остаётся стерео. Стерео PCM сохраняет полный диапазон 44.1–768 кГц. Для многоканального режима нужна прошивка с поддержкой vendor-запроса `SET_CHANNELS` (патч `linux_rv1106_multichannel.patch`).
 
 ## Лицензия
 

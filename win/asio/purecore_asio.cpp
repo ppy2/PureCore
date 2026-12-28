@@ -141,7 +141,7 @@ void PureCoreAsio::getErrorMessage(char *string)
 ASIOError PureCoreAsio::getChannels(ASIOInt32 *numInputChannels, ASIOInt32 *numOutputChannels)
 {
     if (numInputChannels) *numInputChannels = 0;
-    if (numOutputChannels) *numOutputChannels = 2;
+    if (numOutputChannels) *numOutputChannels = PURECORE_MAX_CHANNELS;
     return ASE_OK;
 }
 
@@ -258,13 +258,18 @@ ASIOError PureCoreAsio::getChannelInfo(ASIOChannelInfo *info)
 {
     if (!info) return ASE_InvalidParameter;
     if (info->isInput) return ASE_NotPresent;
-    if (info->channel < 0 || info->channel > 1) return ASE_InvalidParameter;
+    if (info->channel < 0 || info->channel >= PURECORE_MAX_CHANNELS)
+        return ASE_InvalidParameter;
 
     info->isActive = prepared_ ? ASIOTrue : ASIOFalse;
     info->channelGroup = 0;
     info->type = sampleTypeForRate(sampleRate_);
-    std::strncpy(info->name, info->channel == 0 ? "PureCore Left" : "PureCore Right",
-                 sizeof(info->name));
+    if (info->channel == 0)
+        std::strncpy(info->name, "PureCore Left", sizeof(info->name));
+    else if (info->channel == 1)
+        std::strncpy(info->name, "PureCore Right", sizeof(info->name));
+    else
+        std::snprintf(info->name, sizeof(info->name), "PureCore Out %d", info->channel + 1);
     info->name[sizeof(info->name) - 1] = 0;
     return ASE_OK;
 }
@@ -278,11 +283,39 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 num
         if (running_.load()) stop();
         if (prepared_) disposeBuffers();
     }
-    const long maxSize = dsdMode() ? 131072 : 8192;
+    if (numChannels > PURECORE_MAX_CHANNELS) {
+        setError("too many ASIO output channels");
+        return ASE_InvalidParameter;
+    }
+    const bool dsd = dsdMode();
+    int maxChannel = -1;
+    bool seen[PURECORE_MAX_CHANNELS] = {};
+    for (long i = 0; i < numChannels; ++i) {
+        if (bufferInfos[i].isInput) {
+            setError("PureCore has no input channels");
+            return ASE_InvalidParameter;
+        }
+        const long ch = bufferInfos[i].channelNum;
+        if (ch < 0 || ch >= PURECORE_MAX_CHANNELS || seen[ch]) {
+            setError("invalid or duplicate ASIO output channel");
+            return ASE_InvalidParameter;
+        }
+        seen[ch] = true;
+        if (ch > maxChannel) maxChannel = (int)ch;
+    }
+    int wire = 2;
+    if (maxChannel >= 7) wire = 8;
+    else if (maxChannel >= 5) wire = 6;
+    else if (maxChannel >= 3) wire = 4;
+    if (!dsd && wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) {
+        setError("multichannel PCM is limited to 192 kHz");
+        return ASE_InvalidMode;
+    }
+    const long maxSize = dsd ? 131072 : 8192;
     if (bufferSize < 64 || bufferSize > maxSize || (bufferSize % 8) != 0) {
         return ASE_InvalidMode;
     }
-    if (dsdMode() && (bufferSize % 32) != 0) {
+    if (dsd && (bufferSize % 32) != 0) {
         setError("DSD buffer size must be a multiple of 32 bits");
         return ASE_InvalidMode;
     }
@@ -293,14 +326,32 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 num
 bool PureCoreAsio::allocateBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                                    ASIOCallbacks *callbacks)
 {
-    if (!bufferInfos || !callbacks || numChannels <= 0) return false;
-    outputs_.clear();
+    if (!bufferInfos || !callbacks || numChannels <= 0 ||
+        numChannels > PURECORE_MAX_CHANNELS)
+        return false;
+    const bool dsd = dsdMode();
+    bool seen[PURECORE_MAX_CHANNELS] = {};
+    int maxChannel = -1;
     for (long i = 0; i < numChannels; ++i) {
         if (bufferInfos[i].isInput) return false;
-        if (bufferInfos[i].channelNum < 0 || bufferInfos[i].channelNum > 1) return false;
+        const long ch = bufferInfos[i].channelNum;
+        if (ch < 0 || ch >= PURECORE_MAX_CHANNELS || seen[ch]) return false;
+        seen[ch] = true;
+        if (ch > maxChannel) maxChannel = (int)ch;
+    }
+    int wire = 2;
+    if (!dsd) {
+        if (maxChannel >= 7) wire = 8;
+        else if (maxChannel >= 5) wire = 6;
+        else if (maxChannel >= 3) wire = 4;
+    }
+    if (!dsd && wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) return false;
+
+    outputs_.clear();
+    for (long i = 0; i < numChannels; ++i) {
         OutChannel ch;
         ch.channelNum = bufferInfos[i].channelNum;
-        const size_t bytes = dsdMode() ? (size_t)bufferSize / 8 : (size_t)bufferSize * 4;
+        const size_t bytes = dsd ? (size_t)bufferSize / 8 : (size_t)bufferSize * 4;
         ch.buffer[0].assign(bytes, 0);
         ch.buffer[1].assign(bytes, 0);
         bufferInfos[i].buffers[0] = ch.buffer[0].data();
@@ -309,12 +360,13 @@ bool PureCoreAsio::allocateBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numCha
     }
     std::sort(outputs_.begin(), outputs_.end(),
               [](const OutChannel &a, const OutChannel &b) { return a.channelNum < b.channelNum; });
-    if (outputs_.empty() || outputs_.size() > 2) return false;
-    if (dsdMode() && (bufferSize % 32) != 0) return false;
+    if (outputs_.empty()) return false;
+    if (dsd && (bufferSize % 32) != 0) return false;
 
+    wireChannels_ = (unsigned int)wire;
     bufferSize_ = bufferSize;
     allocatedBufferSize_ = bufferSize;
-    allocatedDsd_ = dsdMode();
+    allocatedDsd_ = dsd;
     hostBufferInfos_ = bufferInfos;
     hostNumChannels_ = numChannels;
     callbacks_ = callbacks;
@@ -332,6 +384,7 @@ ASIOError PureCoreAsio::disposeBuffers()
     bufferSize_ = 0;
     allocatedBufferSize_ = 0;
     allocatedDsd_ = false;
+    wireChannels_ = 2;
     prepared_ = false;
     publishTelemetry();
     return ASE_OK;
@@ -358,6 +411,10 @@ ASIOError PureCoreAsio::start()
             setError("Unsupported PCM sample rate");
             return ASE_InvalidMode;
         }
+        if (wireChannels_ > 2 && rateForDevice > PURECORE_MULTICH_MAX_RATE) {
+            setError("multichannel PCM is limited to 192 kHz");
+            return ASE_InvalidMode;
+        }
     }
 
     if (prepared_ && hostBufferInfos_ &&
@@ -372,6 +429,7 @@ ASIOError PureCoreAsio::start()
     log("start: rate=" + std::to_string((long long)std::llround(rateForDevice)) +
         " asio_rate=" + std::to_string((long long)std::llround(sampleRate_)) +
         " buffer=" + std::to_string(bufferSize_) +
+        " channels=" + std::to_string(wireChannels_) +
         " dsd=" + (dsd ? "1" : "0") +
         " mode=" + (dsd ? "DSD_LSB1->MSB1 WinUSB" : "PCM_S32LE WinUSB"));
 
@@ -396,6 +454,7 @@ ASIOError PureCoreAsio::start()
     open.abi_version = PURECORE_ABI_VERSION;
     open.sample_rate = (ULONG)std::llround(rateForDevice);
     open.dsd = dsd ? 1 : 0;
+    open.channels = dsd ? 2 : wireChannels_;
     if (!device_->OpenStream(open, err, sizeof(err))) {
         setError(std::string("start failed: ") + err);
         device_->Close();
@@ -516,12 +575,12 @@ size_t PureCoreAsio::bytesPerChannel() const
 
 void PureCoreAsio::interleave(const int index, std::vector<uint8_t> &out) const
 {
-    const OutChannel *srcCh[2] = {nullptr, nullptr};
-    for (const auto &o : outputs_) {
-        if (o.channelNum == 0) srcCh[0] = &o;
-        else if (o.channelNum == 1) srcCh[1] = &o;
-    }
     if (dsdMode()) {
+        const OutChannel *srcCh[2] = {nullptr, nullptr};
+        for (const auto &o : outputs_) {
+            if (o.channelNum == 0) srcCh[0] = &o;
+            else if (o.channelNum == 1) srcCh[1] = &o;
+        }
         const long bytesPerCh = bufferSize_ / 8;
         const long words = bufferSize_ / 32;
         out.resize((size_t)words * 8);
@@ -536,17 +595,17 @@ void PureCoreAsio::interleave(const int index, std::vector<uint8_t> &out) const
                                     : zeros;
             PcPackDsdStereoWord(lp, rp, out.data() + (size_t)w * 8);
         }
-    } else {
-        out.resize((size_t)bufferSize_ * 8);
+        return;
+    }
+
+    const size_t wire = wireChannels_;
+    out.assign((size_t)bufferSize_ * wire * 4, 0);
+    for (const auto &o : outputs_) {
+        if (o.channelNum < 0 || (size_t)o.channelNum >= wire) continue;
         for (long f = 0; f < bufferSize_; ++f) {
-            for (int c = 0; c < 2; ++c) {
-                uint8_t *dst = out.data() + ((size_t)f * 2 + (size_t)c) * 4;
-                if (srcCh[c]) {
-                    std::memcpy(dst, srcCh[c]->buffer[index].data() + (size_t)f * 4, 4);
-                } else {
-                    std::memset(dst, 0, 4);
-                }
-            }
+            uint8_t *dst = out.data() +
+                           (((size_t)f * wire + (size_t)o.channelNum) * 4);
+            std::memcpy(dst, o.buffer[index].data() + (size_t)f * 4, 4);
         }
     }
 }
@@ -557,7 +616,13 @@ void PureCoreAsio::timerLoop()
     const bool dsd = dsdMode();
     const long wireFramesPerBlock = dsd ? bufferSize_ / 32 : bufferSize_;
     const double wireRate = dsd ? sampleRate_ / 32.0 : sampleRate_;
-    const ULONG maxWrite = (haveCaps_ && caps_.max_write_bytes) ? caps_.max_write_bytes : 65536;
+    ULONG maxWrite = (haveCaps_ && caps_.max_write_bytes) ? caps_.max_write_bytes : 65536;
+    {
+        const ULONG frameBytes = dsd ? 8u : wireChannels_ * 4u;
+        if (maxWrite < frameBytes) maxWrite = frameBytes;
+        maxWrite -= maxWrite % frameBytes;
+        if (maxWrite < frameBytes) maxWrite = frameBytes;
+    }
     uint64_t leadBlocks = 2;
     {
         /* Keep about 5 ms of audio buffered in the gadget capture ring; the
@@ -690,7 +755,7 @@ void PureCoreAsio::publishTelemetry(const PURECORE_STATUS *status)
         snap.max_buffer = (uint32_t)maxSize;
         snap.buffer_granularity = (uint32_t)granularity;
     }
-    snap.channels = PURECORE_CHANNELS;
+    snap.channels = wireChannels_ ? wireChannels_ : PURECORE_MAX_CHANNELS;
     snap.queued_frames = status ? status->queued_frames : 0;
     snap.target_fill_frames = targetFillFrames_.load();
     snap.device_underruns = status ? status->underruns : 0;

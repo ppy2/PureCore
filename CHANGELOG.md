@@ -2,6 +2,26 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
+## Unreleased — multichannel PCM (pending hardware validation)
+
+### Firmware
+
+- **8-channel PCM via ASIO/WinUSB:** Function B now accepts 2/4/6/8 channels
+  through the new vendor request `SET_CHANNELS` (0x14) before `SET_FORMAT`;
+  multichannel PCM is limited to 192 kHz, while stereo keeps 44.1–768 kHz.
+  `u_audio` exposes a 2–8-channel capture stream and `uac2_router` opens the
+  selected channel count and scales the I2S playback reserve by frame size.
+  Patch `linux_rv1106_multichannel.patch` added to all three defconfigs.
+- UAC2/WASAPI and Linux `snd-usb-audio` remain stereo; DSD64–512 remains
+  stereo on both UAC2 and vendor/ASIO paths.
+
+### Windows ASIO
+
+- `PureCoreASIO.dll` exposes 8 output channels, selects 2/4/6/8 channels
+  from `createBuffers`, and returns an explicit error for >2-channel PCM above
+  192 kHz. Mock/Wine tests cover stereo, 6/8-channel PCM and 8-buffer DSD
+  (stereo payload).
+
 ## 2.1.0 — 2026-12-16
 
 ### Firmware

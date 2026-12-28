@@ -12,6 +12,7 @@
 #include "asiosys.h"
 #include "asio.h"
 #include "iasiodrv.h"
+#include "purecore_abi.h"
 
 // {8F4E1B62-3D77-4A90-A1C2-5B6D8E0F4A27}
 static const GUID CLSID_TEST = {0x8f4e1b62, 0x3d77, 0x4a90,
@@ -56,6 +57,7 @@ int main(int argc, char **argv)
     const int seconds = argc > 3 ? atoi(argv[3]) : 1;
     const double rateArg = argc > 4 ? atof(argv[4]) : (dsd ? 2822400.0 : 44100.0);
     const long bufferArg = argc > 5 ? atol(argv[5]) : (dsd ? 8192 : 512);
+    const ASIOInt32 channelsArg = argc > 6 ? atoi(argv[6]) : 2;
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     HMODULE dll = LoadLibraryA(dllPath);
@@ -119,8 +121,12 @@ int main(int argc, char **argv)
     std::printf("channel0 type=%ld name=%s\n", info.type, info.name);
 
     const long bufferSize = bufferArg;
-    ASIOBufferInfo infos[2] = {};
-    for (long i = 0; i < 2; ++i) {
+    if (channelsArg < 1 || channelsArg > PURECORE_MAX_CHANNELS) {
+        std::printf("invalid channels=%d\n", channelsArg);
+        return 1;
+    }
+    ASIOBufferInfo infos[PURECORE_MAX_CHANNELS] = {};
+    for (ASIOInt32 i = 0; i < channelsArg; ++i) {
         infos[i].isInput = ASIOFalse;
         infos[i].channelNum = i;
     }
@@ -130,10 +136,10 @@ int main(int argc, char **argv)
     cb.asioMessage = asioMessage;
     cb.bufferSwitchTimeInfo = bufferSwitchTimeInfo;
     g_infos = infos;
-    g_numChannels = 2;
+    g_numChannels = channelsArg;
     g_bufferSize = bufferSize;
     g_dsd = dsd;
-    ASIOError rc = asio->createBuffers(infos, 2, bufferSize, &cb);
+    ASIOError rc = asio->createBuffers(infos, channelsArg, bufferSize, &cb);
     std::printf("createBuffers=%ld\n", rc);
     if (rc != ASE_OK) return 1;
 
@@ -144,7 +150,8 @@ int main(int argc, char **argv)
         std::printf("start failed: %ld (%s)\n", rc, err);
         return 1;
     }
-    std::printf("started, rate=%.0f buffer=%ld, streaming %ds...\n", rate, bufferSize, seconds);
+    std::printf("started, rate=%.0f buffer=%ld channels=%d, streaming %ds...\n",
+                rate, bufferSize, channelsArg, seconds);
     Sleep((DWORD)seconds * 1000);
 
     ASIOSamples pos{};

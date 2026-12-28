@@ -42,9 +42,9 @@ public:
         if (!caps) return false;
         std::memset(caps, 0, sizeof(*caps));
         caps->abi_version = PURECORE_ABI_VERSION;
-        caps->flags = PURECORE_CAP_DSD;
-        caps->channels = 2;
-        caps->bytes_per_frame = 8;
+        caps->flags = PURECORE_CAP_DSD | PURECORE_CAP_MULTICHANNEL;
+        caps->channels = PURECORE_MAX_CHANNELS;
+        caps->bytes_per_frame = PURECORE_MAX_CHANNELS * PURECORE_BYTES_PER_SAMPLE;
         caps->num_pcm_rates = sizeof(kPcm) / sizeof(kPcm[0]);
         for (size_t i = 0; i < caps->num_pcm_rates; ++i) caps->pcm_rates[i] = kPcm[i];
         caps->num_dsd_rates = sizeof(kDsd) / sizeof(kDsd[0]);
@@ -60,13 +60,28 @@ public:
             return false;
         }
         ULONG rate;
+        ULONG channels = open.channels ? open.channels : 2;
         if (open.dsd) {
+            if (channels != 2) {
+                setErr(err, errLen, "DSD supports stereo only");
+                return false;
+            }
             if (!inList(open.sample_rate, kDsd, sizeof(kDsd) / sizeof(kDsd[0]))) {
                 setErr(err, errLen, "invalid DSD rate %lu", (unsigned long)open.sample_rate);
                 return false;
             }
             rate = open.sample_rate / 32;
         } else {
+            if (channels != 2 && channels != 4 && channels != 6 && channels != 8) {
+                setErr(err, errLen, "unsupported PCM channel count %lu",
+                       (unsigned long)channels);
+                return false;
+            }
+            if (channels > 2 && open.sample_rate > PURECORE_MULTICH_MAX_RATE) {
+                setErr(err, errLen, "multichannel PCM limited to %lu Hz",
+                       (unsigned long)PURECORE_MULTICH_MAX_RATE);
+                return false;
+            }
             if (!inList(open.sample_rate, kPcm, sizeof(kPcm) / sizeof(kPcm[0]))) {
                 setErr(err, errLen, "invalid PCM rate %lu", (unsigned long)open.sample_rate);
                 return false;
@@ -76,6 +91,8 @@ public:
         Reset();
         deviceRate_ = rate;
         dsd_ = open.dsd != 0;
+        channels_ = channels;
+        bytesPerFrame_ = channels_ * PURECORE_BYTES_PER_SAMPLE;
         streaming_ = true;
         startTime_ = nowSeconds();
         return true;
@@ -87,13 +104,13 @@ public:
         result.accepted_bytes = 0;
         result.queued_frames = 0;
         Advance();
-        if (!streaming_ || !data || (bytes % 8) != 0) return false;
-        if (queuedBytes_ + bytes > 256 * 1024) {
+        if (!streaming_ || !data || bytes == 0 || (bytes % bytesPerFrame_) != 0) return false;
+        if (queuedBytes_ + bytes > 512 * 1024) {
             status_.overruns++;
             return true;
         }
         queuedBytes_ += bytes;
-        submittedFrames_ += bytes / 8;
+        submittedFrames_ += bytes / bytesPerFrame_;
         result.accepted_bytes = bytes;
         result.queued_frames = (ULONG)(submittedFrames_ - consumedFrames_);
         return true;
@@ -142,6 +159,8 @@ private:
         consumedFrames_ = 0;
         deviceRate_ = 44100;
         dsd_ = false;
+        channels_ = 2;
+        bytesPerFrame_ = 2 * PURECORE_BYTES_PER_SAMPLE;
         startTime_ = nowSeconds();
         lastWall_ = startTime_;
     }
@@ -162,7 +181,8 @@ private:
             // device would have starved; count per ~ms of deficit
             status_.underruns += (ULONG)((want - step) / (deviceRate_ / 1000.0 + 1.0)) + 1;
         }
-        queuedBytes_ = (ULONG)((submittedFrames_ - consumedFrames_) * 8.0);
+        queuedBytes_ = (ULONG)((submittedFrames_ - consumedFrames_) *
+                               (double)bytesPerFrame_);
     }
 
     PURECORE_STATUS BuildStatus()
@@ -184,6 +204,8 @@ private:
     bool streaming_ = false;
     bool dsd_ = false;
     ULONG deviceRate_ = 44100;
+    ULONG channels_ = 2;
+    ULONG bytesPerFrame_ = 2 * PURECORE_BYTES_PER_SAMPLE;
     ULONG queueBytes_ = 0;
     ULONG queuedBytes_ = 0;
     double submittedFrames_ = 0;

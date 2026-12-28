@@ -48,7 +48,9 @@
 
 #define I2S_FORMAT_PCM  SND_PCM_FORMAT_S32_LE
 #define I2S_FORMAT_DSD  SND_PCM_FORMAT_DSD_U32_LE
-#define I2S_CHANNELS    2
+#define I2S_MIN_CHANNELS 2
+#define I2S_MAX_CHANNELS 8
+#define I2S_MULTICH_MAX_RATE 192000
 
 #define UEVENT_BUFFER_SIZE  4096
 #define MAX_CONSECUTIVE_ERRORS 50
@@ -103,6 +105,8 @@ static int  is_current_dsd = 0;
 static unsigned int current_rate = 0;
 static int  current_format = 4;
 static int  current_channels = 2;
+static unsigned int stream_channels = 2;
+static size_t stream_frame_bytes = 8;
 static snd_pcm_uframes_t playback_period = 1024;
 static snd_pcm_uframes_t capture_batch_frames = 512;
 static snd_pcm_uframes_t write_batch_frames = 1024;
@@ -378,15 +382,25 @@ static int setup_pcm(snd_pcm_t **pcm, const char *device, snd_pcm_stream_t strea
             buffer_size = 65536;
     }
 
+    const size_t frame_bytes = (size_t)channels * 4;
+    if (stream == SND_PCM_STREAM_CAPTURE) {
+        /* u_audio uses BUFF_SIZE_MAX = 2 MiB; keep the capture ring within it. */
+        buffer_size = (frame_bytes > 8) ? 32768 : 65536;
+    }
     if (stream == SND_PCM_STREAM_PLAYBACK) {
-        /* Keep at least ~300 ms of playback slack; latency is not critical
-         * for this bridge.  Cap at 122880 frames (960 KB) to stay below
-         * the 1 MB RK I2S DMA buffer limit. */
+        /* Keep ~300 ms of playback slack; latency is not critical for this
+         * bridge.  The RK I2S DMA limit is 1 MiB: cap the frame count so
+         * frame_bytes * buffer_size stays below 960 KiB (same stereo cap
+         * 122880 frames; 30720 frames for 8-channel 32-bit PCM). */
+        const snd_pcm_uframes_t max_play_frames =
+            (snd_pcm_uframes_t)(983040 / frame_bytes);
         snd_pcm_uframes_t slack = (snd_pcm_uframes_t)rate * 3 / 10;
-        if (slack > 122880)
-            slack = 122880;
+        if (slack > max_play_frames)
+            slack = max_play_frames;
         if (buffer_size < slack)
             buffer_size = slack;
+        if (buffer_size > max_play_frames)
+            buffer_size = max_play_frames;
     }
 
     if ((err = snd_pcm_open(pcm, device, stream, 0)) < 0) {
@@ -492,7 +506,7 @@ static snd_pcm_sframes_t mmap_read_frames(snd_pcm_t *pcm, void *dst,
     if (n > 0) {
         const char *src = (const char *)areas[0].addr +
                           (areas[0].first + offset * areas[0].step) / 8;
-        memcpy(dst, src, n * I2S_CHANNELS * 4);
+        memcpy(dst, src, n * stream_frame_bytes);
     }
     ROUTER_DSB();
     snd_pcm_sframes_t committed = snd_pcm_mmap_commit(pcm, offset, n);
@@ -543,8 +557,8 @@ static snd_pcm_sframes_t mmap_write_frames(snd_pcm_t *pcm, const void *src,
         }
         char *dst = (char *)areas[0].addr +
                     (areas[0].first + offset * areas[0].step) / 8;
-        memcpy(dst, (const char *)src + done * I2S_CHANNELS * 4,
-               n * I2S_CHANNELS * 4);
+        memcpy(dst, (const char *)src + done * stream_frame_bytes,
+               n * stream_frame_bytes);
         ROUTER_DSB();
         snd_pcm_sframes_t committed = snd_pcm_mmap_commit(pcm, offset, n);
         if (committed < 0)
@@ -587,31 +601,44 @@ static void close_pcms(void) {
 
 /* ── Audio configuration ──────────────────────────────────────────── */
 
-static int configure_audio(unsigned int rate, int card, char **buffer, size_t *buf_size,
+static int configure_audio(unsigned int rate, int card, unsigned int channels_in,
+                           char **buffer, size_t *buf_size,
                            snd_pcm_uframes_t *period_size_out) {
     int is_dsd = is_dsd_rate(rate);
     snd_pcm_format_t i2s_format = is_dsd ? I2S_FORMAT_DSD : I2S_FORMAT_PCM;
     unsigned int lrck_rate = is_dsd ? rate / 32 : rate;
+    unsigned int channels = is_dsd ? I2S_MIN_CHANNELS : channels_in;
+
+    if (channels != 2 && channels != 4 && channels != 6 && channels != 8) {
+        fprintf(stderr, "\n[CONFIG] unsupported channel count %u\n", channels);
+        return -1;
+    }
+    if (!is_dsd && channels > 2 && lrck_rate > I2S_MULTICH_MAX_RATE) {
+        fprintf(stderr, "\n[CONFIG] %u-channel PCM limited to %u Hz (requested %u)\n",
+                channels, I2S_MULTICH_MAX_RATE, lrck_rate);
+        return -1;
+    }
 
     is_current_dsd = is_dsd;
 
     if (is_dsd)
-        printf("\n[CONFIG] card %d DSD: %s (%u Hz, LRCK %u)\n",
+        printf("\n[CONFIG] card %d DSD: %s (%u Hz, LRCK %u, stereo)\n",
                card, get_dsd_name(rate), rate, lrck_rate);
     else
-        printf("\n[CONFIG] card %d PCM: %u Hz, 32-bit, Stereo\n", card, rate);
+        printf("\n[CONFIG] card %d PCM: %u Hz, 32-bit, %u ch\n",
+               card, rate, channels);
 
     close_pcms();
 
     char uac_device[32];
     snprintf(uac_device, sizeof(uac_device), "hw:%d,0", card);
     if (setup_pcm(&pcm_capture, uac_device, SND_PCM_STREAM_CAPTURE,
-                  lrck_rate, I2S_FORMAT_PCM, I2S_CHANNELS, is_dsd,
+                  lrck_rate, I2S_FORMAT_PCM, channels, is_dsd,
                   &capture_mmap) < 0)
         return -1;
 
     if (setup_pcm(&pcm_playback, I2S_CARD, SND_PCM_STREAM_PLAYBACK,
-                  lrck_rate, i2s_format, I2S_CHANNELS, is_dsd,
+                  lrck_rate, i2s_format, channels, is_dsd,
                   &playback_mmap) < 0) {
         close_pcms();
         return -1;
@@ -649,7 +676,9 @@ static int configure_audio(unsigned int rate, int card, char **buffer, size_t *b
 
     snd_pcm_uframes_t max_period = capture_batch_frames;
     if (pb_period > max_period) max_period = pb_period;
-    size_t frame_bytes = I2S_CHANNELS * 4;
+    stream_channels = channels;
+    stream_frame_bytes = (size_t)channels * 4;
+    size_t frame_bytes = stream_frame_bytes;
     *buf_size = max_period * frame_bytes;
     char *nb = realloc(*buffer, *buf_size);
     if (!nb) { fprintf(stderr, "Cannot allocate buffer\n"); close_pcms(); return -1; }
@@ -676,7 +705,6 @@ int main(void) {
     int uevent_sock = -1;
     char uevent_buf[UEVENT_BUFFER_SIZE];
 
-    const size_t frame_bytes = I2S_CHANNELS * 4;
     snd_pcm_uframes_t pb_period = playback_period;
 
     char *accum_buf = NULL;
@@ -778,18 +806,18 @@ int main(void) {
                 if (read_card_config(card, &rate, &fmt, &ch) == 0) {
                     printf("[ACTIVE] card %d STREAM ON: rate=%u fmt=%d ch=%d\n",
                            card, rate, fmt, ch);
-                    if (configure_audio(rate, card, &buffer, &buffer_size, &period_size) == 0) {
+                    if (configure_audio(rate, card, (unsigned int)ch, &buffer, &buffer_size, &period_size) == 0) {
                         active_card = card;
                         current_rate = rate;
                         current_format = fmt;
                         current_channels = ch;
                         pb_period = playback_period;
                         free(accum_buf);
-                        accum_buf = malloc(write_batch_frames * frame_bytes);
+                        accum_buf = malloc(write_batch_frames * stream_frame_bytes);
                         accum_pos = 0;
                         prebuf_max = prebuffer_target_frames;
                         free(prebuf);
-                        prebuf = malloc(prebuf_max * frame_bytes);
+                        prebuf = malloc(prebuf_max * stream_frame_bytes);
                         prebuf_collected = 0;
                         need_prebuffer = 1;
                         consecutive_errors = 0;
@@ -910,18 +938,18 @@ int main(void) {
                 close_pcms();
                 active_card = -1;
                 if (read_card_config(card, &rate, &fmt, &ch) == 0 &&
-                    configure_audio(rate, card, &buffer, &buffer_size, &period_size) == 0) {
+                    configure_audio(rate, card, (unsigned int)ch, &buffer, &buffer_size, &period_size) == 0) {
                     active_card = card;
                     current_rate = rate;
                     current_format = fmt;
                     current_channels = ch;
                     pb_period = playback_period;
                     free(accum_buf);
-                    accum_buf = malloc(write_batch_frames * frame_bytes);
+                    accum_buf = malloc(write_batch_frames * stream_frame_bytes);
                     accum_pos = 0;
                     prebuf_max = prebuffer_target_frames;
                     free(prebuf);
-                    prebuf = malloc(prebuf_max * frame_bytes);
+                    prebuf = malloc(prebuf_max * stream_frame_bytes);
                     prebuf_collected = 0;
                     need_prebuffer = 1;
                     consecutive_errors = 0;
@@ -955,18 +983,18 @@ int main(void) {
                         printf("\n[CHANGE] card %d: %u/%d/%d -> %u/%d/%d\n",
                                active_card, current_rate, current_format, current_channels,
                                rate, fmt, ch);
-                        if (configure_audio(rate, active_card, &buffer, &buffer_size,
+                        if (configure_audio(rate, active_card, (unsigned int)ch, &buffer, &buffer_size,
                                             &period_size) == 0) {
                             current_rate = rate;
                             current_format = fmt;
                             current_channels = ch;
                             pb_period = playback_period;
                             free(accum_buf);
-                            accum_buf = malloc(write_batch_frames * frame_bytes);
+                            accum_buf = malloc(write_batch_frames * stream_frame_bytes);
                             accum_pos = 0;
                             prebuf_max = prebuffer_target_frames;
                             free(prebuf);
-                            prebuf = malloc(prebuf_max * frame_bytes);
+                            prebuf = malloc(prebuf_max * stream_frame_bytes);
                             prebuf_collected = 0;
                             need_prebuffer = 1;
                             consecutive_errors = 0;
@@ -1034,7 +1062,7 @@ int main(void) {
             /* DSD byte-swap: USB RAW_DATA → ALSA DSD_U32_LE. */
             if (is_current_dsd) {
                 uint32_t *w = (uint32_t *)buffer;
-                size_t nwords = (size_t)frames * I2S_CHANNELS;
+                size_t nwords = (size_t)frames * stream_channels;
                 for (size_t i = 0; i < nwords; i++)
                     w[i] = BSWAP32(w[i]);
             }
@@ -1044,15 +1072,15 @@ int main(void) {
                 snd_pcm_uframes_t room = prebuf_max - prebuf_collected;
                 snd_pcm_uframes_t to_copy = (snd_pcm_uframes_t)frames;
                 if (to_copy > room) to_copy = room;
-                memcpy(prebuf + prebuf_collected * frame_bytes,
-                       buffer, to_copy * frame_bytes);
+                memcpy(prebuf + prebuf_collected * stream_frame_bytes,
+                       buffer, to_copy * stream_frame_bytes);
                 prebuf_collected += to_copy;
 
                 if (prebuf_collected >= prebuffer_target_frames) {
                     snd_pcm_uframes_t written = 0;
                     while (written + pb_period <= prebuf_collected) {
                         snd_pcm_sframes_t wr = router_writei(
-                            prebuf + written * frame_bytes, pb_period);
+                            prebuf + written * stream_frame_bytes, pb_period);
                         if (wr < 0) {
                             if (wr == -EPIPE) {
                                 xrun_count++;
@@ -1094,8 +1122,8 @@ int main(void) {
                     snd_pcm_uframes_t to_copy = remaining;
                     if (accum_pos + to_copy > write_batch_frames)
                         to_copy = write_batch_frames - accum_pos;
-                    memcpy(accum_buf + accum_pos * frame_bytes,
-                           buffer + src_off * frame_bytes, to_copy * frame_bytes);
+                    memcpy(accum_buf + accum_pos * stream_frame_bytes,
+                           buffer + src_off * stream_frame_bytes, to_copy * stream_frame_bytes);
                     accum_pos += to_copy;
                     src_off += to_copy;
                     remaining -= to_copy;
