@@ -52,7 +52,8 @@ Architecture and design details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 **Hardware:** LuckFox Pico Pro (RV1106G2, 128 MB DDR3L) or Pico Max (RV1106G3,
 256 MB DDR3L) — the boards share the same pinout and use the same firmware
-image. Both variants are supported; see
+image. Both variants are supported and DSD512 playback has been confirmed on
+both; see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for RAM figures and validation
 status. USB connection, I2S/DSD DAC.
 

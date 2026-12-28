@@ -34,7 +34,8 @@ init blob (`rv1106_ddr_924MHz_v1.15.bin`) covers both capacities. On Pico Max
 with the full UBIFS build, `MemTotal` is 229,588 kB (of 256 MB) and about 12 MB
 is used at idle; the audio path adds bounded ALSA rings, `coherent_pool=2M` and
 1024 kB prealloc (estimated peak below 25 MB), so the 128 MB G2 has a wide
-margin. Hardware validation to date is on Pico Max (G3).
+margin. Hardware validation: DSD512 playback has been confirmed on both Pico
+Max (G3) and Pico Pro (G2).
 
 The full build reserves 24 MB for the Rockchip DMA-BUF heap
 (`rk_dma_heap_cma=24M`, used by camera/ISP/display/NPU/RGA, none of which
