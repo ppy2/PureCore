@@ -8,7 +8,7 @@
 
 - **8-channel PCM (UAC2/WASAPI and ASIO/WinUSB):** Function A UAC2 PCM alt1
   advertises 8 channels with the standard 7.1 speaker mask `0x63F` (1599)
-  and `bcdDevice=0x0321`/serial `PC0321` for a fresh Windows endpoint;
+  and `bcdDevice=0x0322`/serial `PC0322` for a fresh Windows endpoint;
   alt2 DSD remains stereo. Function B accepts 2/4/6/8 channels through the
   vendor request `SET_CHANNELS` (0x14). Multichannel PCM is limited to
   384 kHz (4 parallel I2S data lanes, BCLK=64fs=24.576 MHz at 384 kHz);

@@ -89,7 +89,7 @@
  
  err_free_descs:
 --- a/drivers/usb/gadget/composite.c	2026-12-28 15:17:06.407016671 +0300
-+++ b/drivers/usb/gadget/composite.c	2026-12-28 18:08:41.091288028 +0300
++++ b/drivers/usb/gadget/composite.c	2026-12-28 18:18:45.157825340 +0300
 @@ -21,6 +21,38 @@
  
  #include "u_os_desc.h"
@@ -123,13 +123,13 @@
 +static const u8 msos20_platform_cap[28] = {
 +	0x1c, 0x10, 0x05, 0x00, 0xdf, 0x60, 0xdd, 0xd8, 0x89, 0x45, 0xc7, 0x4c,
 +	0x9c, 0xd2, 0x65, 0x9d, 0x9e, 0x64, 0x8a, 0x9f, 0x00, 0x00, 0x03, 0x06,
-+	0x10, 0x01, 0xcd, 0x00,
++	0x0a, 0x01, 0xcd, 0x00,
 +};
 +
  /**
   * struct usb_os_string - represents OS String to be reported by a gadget
   * @bLength: total length of the entire descritor, always 0x12
-@@ -874,6 +906,17 @@
+@@ -874,6 +906,19 @@
  		}
  	}
  
@@ -139,6 +139,8 @@
 +		u8 *mscap = cdev->req->buf + le16_to_cpu(bos->wTotalLength);
 +
 +		memcpy(mscap, msos20_platform_cap, sizeof(msos20_platform_cap));
++		mscap[24] = sizeof(msos20_desc_set) & 0xff;
++		mscap[25] = (sizeof(msos20_desc_set) >> 8) & 0xff;
 +		mscap[26] = cdev->b_vendor_code;
 +		bos->bNumDeviceCaps++;
 +		le16_add_cpu(&bos->wTotalLength, sizeof(msos20_platform_cap));
@@ -147,7 +149,7 @@
  	return le16_to_cpu(bos->wTotalLength);
  }
  
-@@ -1720,7 +1763,10 @@
+@@ -1720,7 +1765,10 @@
  							ext_prop->data_len);
  					break;
  				case USB_EXT_PROP_LE32:
@@ -159,7 +161,7 @@
  				case USB_EXT_PROP_BE32:
  					/* not implemented */
  				default:
-@@ -1803,13 +1849,15 @@
+@@ -1803,13 +1851,15 @@
  					cdev->desc.bcdUSB = cpu_to_le16(0x0320);
  					cdev->desc.bMaxPacketSize0 = 9;
  				} else {
@@ -177,7 +179,7 @@
  					cdev->desc.bcdUSB = cpu_to_le16(0x0201);
  				else
  					cdev->desc.bcdUSB = cpu_to_le16(0x0200);
-@@ -1844,10 +1892,13 @@
+@@ -1844,10 +1894,13 @@
  			break;
  		case USB_DT_BOS:
  			if (gadget_is_superspeed(gadget) ||
@@ -192,7 +194,7 @@
  			break;
  		case USB_DT_OTG:
  			if (gadget_is_otg(gadget)) {
-@@ -2018,9 +2069,20 @@
+@@ -2018,9 +2071,20 @@
  		/*
  		 * OS descriptors handling
  		 */

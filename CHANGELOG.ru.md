@@ -8,7 +8,7 @@
 
 - **8-канальный PCM (UAC2/WASAPI и ASIO/WinUSB):** функция A UAC2 PCM alt1
   объявляет 8 каналов со стандартной маской 7.1 `0x63F` (1599) и
-  `bcdDevice=0x0321`/serial `PC0321` для свежего endpoint Windows; alt2 DSD
+  `bcdDevice=0x0322`/serial `PC0322` для свежего endpoint Windows; alt2 DSD
   остаётся стерео. Функция B принимает 2/4/6/8 каналов через vendor-запрос
   `SET_CHANNELS` (0x14). Многоканальный PCM ограничен 384 кГц (4 параллельные
   DATA-линии I2S, BCLK=64fs=24.576 МГц на 384 кГц); стерео сохраняет
