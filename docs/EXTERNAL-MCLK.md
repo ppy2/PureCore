@@ -16,11 +16,12 @@ The active source is selected by a hardware jumper on **GPIO4_C0** and is read
 once by the `rockchip_i2s_tdm` driver during probe. No DTB swap and no web
 interface are required.
 
-## LuckFox Pico MAX pins
+## LuckFox Pico Pro/Max pins
 
-The table lists the LuckFox Pico MAX module pins relevant to PureCore clocking
-and I2S. Pin numbers follow the module pinout; GPIO numbers are the RV1106
-GPIO names used in the DTS.
+The table lists the LuckFox Pico Pro/Max module pins relevant to PureCore
+clocking and I2S (the pinout is identical on RV1106G2 and RV1106G3 boards).
+Pin numbers follow the module pinout; GPIO numbers are the RV1106 GPIO names
+used in the DTS.
 
 | Pin | GPIO | DTS signal | Direction / purpose |
 |----:|------|------------|---------------------|

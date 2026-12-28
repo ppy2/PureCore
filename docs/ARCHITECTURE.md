@@ -20,6 +20,27 @@ USB IDs: `0x1209:0x2468` (pid.codes, PureCore). Composite device
                                                         (uac2_router → FPGA/DSC2)
 ```
 
+## Hardware
+
+PureCore runs on both RV1106 variants used by LuckFox Pico Pro and Pico Max:
+
+- **RV1106G2** (LuckFox Pico Pro) — 128 MB DDR3L;
+- **RV1106G3** (LuckFox Pico Max) — 256 MB DDR3L.
+
+The boards share the same form factor, pinout and 256 MB SPI NAND, so one
+firmware image serves both. The DTS uses `compatible = "rockchip,rv1106"` and
+has no fixed memory node: the RAM size is passed by U-Boot, and the single DDR
+init blob (`rv1106_ddr_924MHz_v1.15.bin`) covers both capacities. On Pico Max
+with the full UBIFS build, `MemTotal` is 229,588 kB (of 256 MB) and about 12 MB
+is used at idle; the audio path adds bounded ALSA rings, `coherent_pool=2M` and
+1024 kB prealloc (estimated peak below 25 MB), so the 128 MB G2 has a wide
+margin. Hardware validation to date is on Pico Max (G3).
+
+The full build reserves 24 MB for the Rockchip DMA-BUF heap
+(`rk_dma_heap_cma=24M`, used by camera/ISP/display/NPU/RGA, none of which
+PureCore uses); it can be removed to free that RAM, and the Extremely Minimal
+kernel does not reserve it.
+
 ## Components
 
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
@@ -64,7 +85,7 @@ The device supports two mutually exclusive MCLK sources in one unified DTB:
   49.152 MHz inputs selected by GPIO1_D1; the I2S driver uses the external
   clock parents and does not run PLL calibration.
 
-GPIO4_C0 is pin 31 on the LuckFox Pico MAX (1.8 V domain; GPIO4_C1 / pin 32
+GPIO4_C0 is pin 31 on the LuckFox Pico Pro/Max (1.8 V domain; GPIO4_C1 / pin 32
 is spare, GND is pin 33). The jumper is read once by `rockchip_i2s_tdm`
 during probe; `/sys/devices/platform/ffae0000.i2s/mclk_source` reports `pll`
 or `external`, and `S94ioi2s` sets the SoC routing register accordingly.

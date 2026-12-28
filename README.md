@@ -4,10 +4,11 @@
 
 **Version:** 2.1.0
 
-PureCore turns a small, inexpensive Luckfox Pico (RV1106) Linux board into a
-high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to 768 kHz and
-native DSD64–512 with bit-accurate output — without an FPGA/DSP board, without
-proprietary USB-bridge firmware, and without any proprietary driver on Linux.
+PureCore turns a small, inexpensive Luckfox Pico Pro/Max (RV1106G2/G3) Linux
+board into a high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to
+768 kHz and native DSD64–512 with bit-accurate output — without an FPGA/DSP
+board, without proprietary USB-bridge firmware, and without any proprietary
+driver on Linux.
 
 The result is a compact, clean, driver-friendly Hi-End bridge made from
 commonly available parts: a small Linux board, the standard kernel,
@@ -49,7 +50,11 @@ Architecture and design details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quick start
 
-**Hardware:** LuckFox Pico PRO/MAX (RV1106), USB connection, I2S/DSD DAC.
+**Hardware:** LuckFox Pico Pro (RV1106G2, 128 MB DDR3L) or Pico Max (RV1106G3,
+256 MB DDR3L) — the boards share the same pinout and use the same firmware
+image. Both variants are supported; see
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for RAM figures and validation
+status. USB connection, I2S/DSD DAC.
 
 **Build the firmware:**
 
@@ -89,7 +94,7 @@ pending.
 - [`docs/BUILD.md`](docs/BUILD.md) — repository layout, building, flashing
   and first start.
 - [`docs/EXTERNAL-MCLK.md`](docs/EXTERNAL-MCLK.md) — external MCLK, LuckFox
-  Pico MAX pin table and jumper.
+  Pico Pro/Max pin table and jumper.
 - [`docs/EXTREMELY-MINIMAL-SQUASHFS.md`](docs/EXTREMELY-MINIMAL-SQUASHFS.md) — **Extremely Minimal** networkless SquashFS variant (hardware-validated PCM/DSD).
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — Function B vendor protocol.
 - [`docs/PLAN.md`](docs/PLAN.md) — implementation plan and history.
