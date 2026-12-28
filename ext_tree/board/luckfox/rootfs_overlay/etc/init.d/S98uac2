@@ -59,9 +59,11 @@ start() {
     mkdir -p $FUNC
 
     # CRITICAL FIX: Stock f_uac2.c has REVERSED naming!
-    # p_chmask controls EPIN (capture/mic), c_chmask controls EPOUT (playback/speaker)
+    # p_chmask controls EPIN (capture/mic), c_chmask controls EPOUT (playback/speaker).
+    # 8-channel PCM together with a 4-lane parallel I2S path (each DATA pin
+    # carries a stereo pair); DSD alt2 remains stereo in the descriptor.
     echo 0 > $FUNC/p_chmask
-    echo 3 > $FUNC/c_chmask
+    echo 255 > $FUNC/c_chmask
     # PCM rates up to 768kHz + DSD LRCK rates
     echo "44100,48000,88200,96000,176400,192000,352800,384000,705600,768000" > $FUNC/c_srate
     echo 4 > $FUNC/c_ssize

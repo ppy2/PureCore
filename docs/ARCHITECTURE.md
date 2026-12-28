@@ -46,11 +46,13 @@ kernel does not reserve it.
 ## Components
 
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
-  project, preserving PCM rates 44.1–768 kHz. Handled by stock `usbaudio2.sys`
-  (WASAPI), with no custom driver required (stock Windows driver).
+  project. PCM alt1 exposes 8 channels (2/4/6/8 selected by the host) up to
+  384 kHz for more than two channels and stereo up to 768 kHz; alt2 DSD
+  remains stereo. Handled by stock `usbaudio2.sys` (WASAPI) and Linux
+  `snd-usb-audio`, with no custom driver required.
 - **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
   streaming; bulk OUT (audio) + bulk IN (status). Supports stereo DSD and
-  2/4/6/8-channel 32-bit PCM up to 192 kHz for more than two channels
+  2/4/6/8-channel 32-bit PCM up to 384 kHz for more than two channels
   (patch `linux_rv1106_multichannel.patch`). Implemented by the kernel
   gadget function `f_vendor.c` (patch `linux_rv1106_composite.patch`); it uses
   `u_audio` for the virtual ALSA capture card (`PureCoreRaw_Gadget`, sysfs
@@ -63,7 +65,7 @@ kernel does not reserve it.
 - **PureCoreASIO.dll**: user-mode ASIO COM DLL (x64/x86), WinUSB transport:
   locate the device by `DeviceInterfaceGUID`, `SET_FORMAT` → alt1 → bulk OUT.
   PCM `ASIOSTInt32LSB` 44.1–768 kHz stereo and 2/4/6/8-channel PCM up to
-  192 kHz when more than two channels are selected; native DSD
+  384 kHz when more than two channels are selected; native DSD
   `ASIOSTDSDInt8LSB1` DSD64–512 (44.1/48 families, stereo). No kernel-mode
   code or signature is required.
   Pacing is closed-loop via GET_STATUS: the vendor function reports
@@ -72,11 +74,11 @@ kernel does not reserve it.
   blocks).
 - **Automatic routing**: `uac2_router` listens to `u_audio` uevents
   (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function.
-  For Function B the ALSA capture card exposes 2–8 channels; the router
-  opens the same channel count as the active sysfs `channels` value and
-  caps the I2S playback ring by bytes per frame. Function A UAC2 stays stereo
-  (44.1–768 kHz PCM / DSD alt2), so WASAPI/Linux ALSA do not expose
-  multichannel; use ASIO for 4/6/8-channel PCM. The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
+  Both function A (UAC2 alt1 PCM) and function B (vendor raw) expose
+  2/4/6/8 channels; DSD alt2 and the vendor DSD path remain stereo. `u_audio`
+  updates the active channel count on UAC2 alt switches and the router opens
+  the same channel count as the active sysfs `channels` value, capping the
+  I2S playback ring by bytes per frame. The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
   stream is active, a short UAC2 system-sound session is ignored and does not
   interrupt ASIO; UAC2 is selected only when no Raw stream is active (or after
   Raw stops). When the active card goes OFF while another card is still

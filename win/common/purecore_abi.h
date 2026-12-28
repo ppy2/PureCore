@@ -13,7 +13,7 @@
  * Wire audio is interleaved 32-bit frames:
  *   PCM: signed 32-bit little-endian samples; 2/4/6/8 channels (channel count
  *        selected by SET_CHANNELS, default 2), wire rate = sample rate.
- *        Multichannel PCM is limited to 192 kHz by the I2S clock budget.
+ *        Multichannel PCM is limited to 384 kHz on 4 parallel I2S data lanes.
  *   DSD: stereo only, four MSB-first DSD bytes per 32-bit word per channel,
  *        wire rate = bitrate / 32 (one 8-byte L/R frame per LRCK).
  */
@@ -34,7 +34,7 @@
 #define PURECORE_CHANNELS PURECORE_MAX_CHANNELS
 #define PURECORE_BYTES_PER_SAMPLE 4
 #define PURECORE_BYTES_PER_FRAME (PURECORE_MAX_CHANNELS * PURECORE_BYTES_PER_SAMPLE)
-#define PURECORE_MULTICH_MAX_RATE 192000
+#define PURECORE_MULTICH_MAX_RATE 384000
 
 /* DeviceInterfaceGUID advertised by the gadget via MS OS 1.0 descriptors. */
 #define PURECORE_WINUSB_GUID_STR L"{4C1E9A72-6B3D-4F58-A2E7-9D0C5B8F1A36}"

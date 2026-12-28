@@ -1,5 +1,5 @@
 --- a/drivers/usb/gadget/function/u_audio.c	2026-12-26 13:04:09.368082123 +0300
-+++ b/drivers/usb/gadget/function/u_audio.c	2026-12-28 14:51:49.413721736 +0300
++++ b/drivers/usb/gadget/function/u_audio.c	2026-12-28 15:11:56.087405689 +0300
 @@ -553,10 +553,19 @@
  	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
  		runtime->hw.formats = uac_ssize_to_fmt(p_ssize);
@@ -20,7 +20,7 @@
  		prm = &uac->c_prm;
  	}
  
-@@ -564,14 +573,15 @@
+@@ -564,14 +573,17 @@
  					/ runtime->hw.periods_min;
  	runtime->hw.rate_min = prm->srate;
  	runtime->hw.rate_max = runtime->hw.rate_min;
@@ -33,14 +33,55 @@
  	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
  		uac->current_format = c_ssize;
 -		uac->current_channels = num_channels(c_chmask);
-+		/* For vendor raw, SET_FORMAT selects channels before capture opens. */
++		/* vendor raw selects channels via SET_FORMAT; UAC2 alt1 is 8ch PCM
++		 * and alt2 is stereo DSD. */
 +		if (!uac->raw_format_locked)
-+			uac->current_channels = num_channels(c_chmask);
++			uac->current_channels = (audio_dev->as_out_alt == 2) ? 2 :
++						num_channels(c_chmask);
  	} else {
  		uac->current_format = p_ssize;
  		uac->current_channels = num_channels(p_chmask);
+@@ -735,9 +747,14 @@
+ 	int actual_rate = srate;
+ 	int old_rate;
+ 
+-	if (srate == 88200 || srate == 96000 || srate == 176400 ||
+-	    srate == 192000 || srate == 352800 || srate == 384000 ||
+-	    srate == 705600 || srate == 768000) {
++	int desired_channels = (audio_dev->as_out_alt == 2) ? 2 :
++			       num_channels(audio_dev->params.c_chmask);
++	int changed = 0;
++
++	if (audio_dev->as_out_alt == 2 &&
++	    (srate == 88200 || srate == 96000 || srate == 176400 ||
++	     srate == 192000 || srate == 352800 || srate == 384000 ||
++	     srate == 705600 || srate == 768000)) {
+ 		actual_rate = srate * 32;
+ 		dev_info(&audio_dev->gadget->dev,
+ 			"DSD recheck (Alt 2 active): %d Hz → %d Hz\n",
+@@ -747,10 +764,16 @@
+ 	old_rate = uac->current_rate;
+ 	if (old_rate != actual_rate) {
+ 		uac->current_rate = actual_rate;
+-		if (uac->kobj) {
+-			sysfs_notify(uac->kobj, NULL, "rate");
+-			kobject_uevent(uac->kobj, KOBJ_CHANGE);
+-		}
++		changed = 1;
++	}
++	if (uac->current_channels != desired_channels) {
++		uac->current_channels = desired_channels;
++		changed = 1;
++	}
++	if (changed && uac->kobj) {
++		sysfs_notify(uac->kobj, NULL, "rate");
++		sysfs_notify(uac->kobj, NULL, "channels");
++		kobject_uevent(uac->kobj, KOBJ_CHANGE);
+ 	}
+ }
+ EXPORT_SYMBOL_GPL(u_audio_recheck_dsd_rate);
 --- a/drivers/usb/gadget/function/f_vendor.c	2026-12-26 13:04:08.036049813 +0300
-+++ b/drivers/usb/gadget/function/f_vendor.c	2026-12-28 14:53:54.176805288 +0300
++++ b/drivers/usb/gadget/function/f_vendor.c	2026-12-28 15:11:56.087405689 +0300
 @@ -3,8 +3,8 @@
   * PureCore vendor-specific raw audio function.
   *
@@ -63,7 +104,7 @@
  
 +#define VENDOR_MIN_CHANNELS	2
 +#define VENDOR_MAX_CHANNELS	8
-+#define VENDOR_MULTICH_MAX_RATE	192000
++#define VENDOR_MULTICH_MAX_RATE	384000
 +
  /* DeviceInterfaceGUID exposed to Windows via MS OS 1.0 descriptors. */
  #define VENDOR_WINUSB_GUID	"{4C1E9A72-6B3D-4F58-A2E7-9D0C5B8F1A36}"
@@ -166,3 +207,18 @@
  	vendor_init_os_desc(v);
  
  	return &agdev->func;
+--- a/drivers/usb/gadget/function/f_uac2.c	2026-12-28 15:10:07.036730031 +0300
++++ b/drivers/usb/gadget/function/f_uac2.c	2026-12-28 15:11:56.087405689 +0300
+@@ -1542,9 +1542,9 @@
+ 		uac2->as_out_alt = alt;
+ 		agdev->as_out_alt = alt;  /* Pass Alt Setting to u_audio.c for DSD detection */
+ 
+-		/* Re-check rate after alt setting is known: HOST sets rate before
+-		 * switching to Alt 2, so DSD conversion needs a second pass. */
+-		if (alt == 2)
++		/* Re-check rate/channels after alt setting is known: alt1 is 8-ch PCM,
++		 * alt2 is stereo DSD; the host sets rate before switching. */
++		if (alt)
+ 			u_audio_recheck_dsd_rate(&uac2->g_audio);
+ 
+ 		if (alt)

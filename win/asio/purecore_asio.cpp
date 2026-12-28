@@ -308,7 +308,7 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 num
     else if (maxChannel >= 5) wire = 6;
     else if (maxChannel >= 3) wire = 4;
     if (!dsd && wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) {
-        setError("multichannel PCM is limited to 192 kHz");
+        setError("multichannel PCM is limited to 384 kHz");
         return ASE_InvalidMode;
     }
     const long maxSize = dsd ? 131072 : 8192;
@@ -412,7 +412,7 @@ ASIOError PureCoreAsio::start()
             return ASE_InvalidMode;
         }
         if (wireChannels_ > 2 && rateForDevice > PURECORE_MULTICH_MAX_RATE) {
-            setError("multichannel PCM is limited to 192 kHz");
+            setError("multichannel PCM is limited to 384 kHz");
             return ASE_InvalidMode;
         }
     }

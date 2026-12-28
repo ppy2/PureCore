@@ -43,14 +43,14 @@ router treats DSD as PCM.
 
 `SET_CHANNELS` selects PCM width for the following `SET_FORMAT` and resets to
 2 after that format request (and when alt 0 is selected). Multichannel PCM
-(4/6/8 channels) is accepted up to 192 kHz; higher PCM rates are stereo only.
+(4/6/8 channels) is accepted up to 384 kHz; higher PCM rates are stereo only.
 DSD is always stereo (8 bytes per LRCK frame), regardless of a previous PCM
 channel selection.
 
 ## Audio stream (Bulk OUT)
 
 - PCM: 2/4/6/8 interleaved channels, signed 32-bit little-endian;
-  `4 * channels` bytes/frame. 4/6/8-channel PCM is limited to 192 kHz.
+  `4 * channels` bytes/frame. 4/6/8-channel PCM is limited to 384 kHz.
 - DSD: stereo, 4 bytes MSB-first per channel (8 bytes/LRCK frame), as in
   UAC2 alt 2 (BSWAP32 on the router side).
 - The device accepts 4096-byte bulk requests (16 in-flight); data goes into
