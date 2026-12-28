@@ -42,7 +42,7 @@ start() {
     # Device Descriptor
     echo 0x1209 > $GADGET/idVendor
     echo 0x2468 > $GADGET/idProduct
-    echo 0x0312 > $GADGET/bcdDevice
+    echo 0x0314 > $GADGET/bcdDevice
     echo 0x0200 > $GADGET/bcdUSB
     echo 0x00 > $GADGET/bDeviceClass
     echo 0x00 > $GADGET/bDeviceSubClass
@@ -53,17 +53,18 @@ start() {
     mkdir -p $GADGET/strings/0x409
     echo "PureCore" > $GADGET/strings/0x409/manufacturer
     echo "PureCore USB Hi-Resolution Audio" > $GADGET/strings/0x409/product
-    echo "" > $GADGET/strings/0x409/serialnumber
+    echo "PC0314" > $GADGET/strings/0x409/serialnumber
 
     # UAC2 Function
     mkdir -p $FUNC
 
     # CRITICAL FIX: Stock f_uac2.c has REVERSED naming!
     # p_chmask controls EPIN (capture/mic), c_chmask controls EPOUT (playback/speaker).
-    # 8-channel PCM together with a 4-lane parallel I2S path (each DATA pin
-    # carries a stereo pair); DSD alt2 remains stereo in the descriptor.
+    # 8-channel UAC2 PCM with the standard 7.1 speaker-position mask
+    # (FL FR FC LFE BL BR SL SR = 0x63F = 1599). 0xFF is not 7.1: bits 6-7
+    # are FLC/FRC, not side left/right.
     echo 0 > $FUNC/p_chmask
-    echo 255 > $FUNC/c_chmask
+    echo 1599 > $FUNC/c_chmask
     # PCM rates up to 768kHz + DSD LRCK rates
     echo "44100,48000,88200,96000,176400,192000,352800,384000,705600,768000" > $FUNC/c_srate
     echo 4 > $FUNC/c_ssize

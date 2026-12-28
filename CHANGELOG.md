@@ -7,15 +7,15 @@
 ### Firmware
 
 - **8-channel PCM (UAC2/WASAPI and ASIO/WinUSB):** Function A UAC2 PCM alt1
-  now advertises 8 channels (`c_chmask=0xff`) and `u_audio` switches the active
-  channel count to 2 on the stereo DSD alt2 and back to 8 on alt1. Function B
-  accepts 2/4/6/8 channels through the new vendor request `SET_CHANNELS`
-  (0x14) before `SET_FORMAT`. Multichannel PCM is limited to 384 kHz (4
-  parallel I2S data lanes, BCLK=64fs=24.576 MHz at 384 kHz); stereo keeps
-  44.1–768 kHz. `uac2_router` opens the selected channel count and scales the
-  I2S playback reserve by frame size. Patch `linux_rv1106_multichannel.patch`
-  added to all three defconfigs.
-- DSD64–512 remains stereo on both UAC2 alt2 and vendor/ASIO paths.
+  advertises 8 channels with the standard 7.1 speaker mask `0x63F` (1599)
+  and `bcdDevice=0x0314`/serial `PC0314` for a fresh Windows endpoint;
+  alt2 DSD remains stereo. Function B accepts 2/4/6/8 channels through the
+  vendor request `SET_CHANNELS` (0x14). Multichannel PCM is limited to
+  384 kHz (4 parallel I2S data lanes, BCLK=64fs=24.576 MHz at 384 kHz);
+  stereo keeps 44.1–768 kHz. `uac2_router` opens the selected channel count
+  and scales the I2S playback reserve by frame size. Verified on hardware:
+  Windows WASAPI/Roon 2.0→7.1 streams 8ch 44.1 kHz through UAC2 card1 to I2S
+  card0 (`RUNNING`, S32_LE). DSD64–512 remains stereo on both paths.
 
 ### Windows ASIO
 

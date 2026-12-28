@@ -13,7 +13,7 @@ Router for transferring audio from USB UAC2 Gadget to I2S, using the new sysfs i
 ✅ **Static reading of format/channels** - once at initialization
 ✅ **Low latency** - no polling, events via netlink kobject_uevent
 ✅ **Raw/ASIO priority** - brief WASAPI/UAC2 system sounds do not interrupt an active ASIO stream
-✅ **Multichannel PCM** - 2/4/6/8 channels over UAC2/WASAPI and Raw/ASIO up to 384 kHz; DSD stereo
+✅ **Multichannel PCM** - 2/4/6/8 channels over UAC2/WASAPI (7.1, mask 0x63F) and Raw/ASIO up to 384 kHz; DSD stereo
 
 ### Became (sysfs uevent-based):
 - ✅ Uses `/sys/class/u_audio/uac_card*/`

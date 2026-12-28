@@ -46,8 +46,8 @@ kernel does not reserve it.
 ## Components
 
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
-  project. PCM alt1 exposes 8 channels (2/4/6/8 selected by the host) up to
-  384 kHz for more than two channels and stereo up to 768 kHz; alt2 DSD
+  project. PCM alt1 exposes 8 channels with the standard 7.1 speaker mask
+  `0x63F` (up to 384 kHz above stereo; stereo keeps 44.1–768 kHz); alt2 DSD
   remains stereo. Handled by stock `usbaudio2.sys` (WASAPI) and Linux
   `snd-usb-audio`, with no custom driver required.
 - **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
@@ -74,11 +74,10 @@ kernel does not reserve it.
   blocks).
 - **Automatic routing**: `uac2_router` listens to `u_audio` uevents
   (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function.
-  Both function A (UAC2 alt1 PCM) and function B (vendor raw) expose
-  2/4/6/8 channels; DSD alt2 and the vendor DSD path remain stereo. `u_audio`
-  updates the active channel count on UAC2 alt switches and the router opens
-  the same channel count as the active sysfs `channels` value, capping the
-  I2S playback ring by bytes per frame. The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
+  Both function A (UAC2 alt1 PCM) and function B (vendor raw) expose 2/4/6/8
+  channels with the router opening the active sysfs `channels` value and
+  capping the I2S playback ring by bytes per frame; DSD alt2 and the vendor
+  DSD path remain stereo. The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
   stream is active, a short UAC2 system-sound session is ignored and does not
   interrupt ASIO; UAC2 is selected only when no Raw stream is active (or after
   Raw stops). When the active card goes OFF while another card is still
