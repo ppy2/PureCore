@@ -108,7 +108,7 @@ Setup собираются одним скриптом из корня репо�
 
 Скрипт выполняет `make -C win/asio all` и `win/install/build_installer.sh` и
 создаёт `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll`,
-`win/build/PureCoreCPL.exe` и `win/dist/PureCoreASIO-Setup-2.1.0.exe`.
+`win/build/PureCoreCPL.exe` и `win/dist/PureCoreASIO-Setup-2.2.0.exe`.
 
 Зависимости в Debian/Ubuntu:
 

@@ -18,11 +18,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "PureCore"
             VALUE "FileDescription", "PureCore ASIO Control Panel"
-            VALUE "FileVersion", "2.1.0.0"
+            VALUE "FileVersion", "2.2.0.0"
             VALUE "InternalName", "PureCoreCPL"
             VALUE "OriginalFilename", "PureCoreCPL.exe"
             VALUE "ProductName", "PureCore ASIO"
-            VALUE "ProductVersion", "2.1"
+            VALUE "ProductVersion", "2.2"
         END
     END
     BLOCK "VarFileInfo"

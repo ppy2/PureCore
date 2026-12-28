@@ -1,8 +1,8 @@
-# PureCore 2.1 — USB Hi-Resolution Audio Interface
+# PureCore 2.2 — USB Hi-Resolution Audio Interface
 
 > Русская версия: [README.ru.md](README.ru.md)
 
-**Version:** 2.1.0
+**Version:** 2.2.0
 
 PureCore turns a small, inexpensive Luckfox Pico Pro/Max (RV1106G2/G3) Linux
 board into a high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to
@@ -80,7 +80,7 @@ status. USB connection, I2S/DSD DAC.
 [`docs/BUILD.md`](docs/BUILD.md).
 
 **Windows driver and installer:** `./build_win.sh` builds `PureCoreASIO.dll`
-(x64/x86) and `PureCoreASIO-Setup-2.1.0.exe` (see [`win/README.md`](win/README.md)).
+(x64/x86) and `PureCoreASIO-Setup-2.2.0.exe` (see [`win/README.md`](win/README.md)).
 
 After flashing the default access is:
 
@@ -88,7 +88,7 @@ After flashing the default access is:
 ssh root@10.10.10.10   # password: purefox
 ```
 
-## External clock option (v2.1)
+## External clock option
 
 The default internal-PLL mode already provides excellent sound quality — many
 experts and listeners rate it very highly — so external clocking is

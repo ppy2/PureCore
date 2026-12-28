@@ -1,4 +1,4 @@
-# PureCore 2.1 Architecture
+# PureCore 2.2 Architecture
 
 > Русская версия: [ARCHITECTURE.ru.md](ARCHITECTURE.ru.md)
 
@@ -90,7 +90,7 @@ kernel does not reserve it.
   bitrate (DSD bitrate), which the router uses to select `DSD_U32_LE` /
   LRCK = bitrate/32.
 
-## Clocking (v2.1)
+## Clocking
 
 The device supports two mutually exclusive MCLK sources in one unified DTB:
 

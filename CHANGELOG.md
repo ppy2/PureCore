@@ -2,7 +2,7 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
-## Unreleased — 8-channel PCM (7.1)
+## 2.2.0 — 2026-12-28
 
 ### Firmware
 

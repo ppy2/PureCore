@@ -1,8 +1,8 @@
-# External MCLK (v2.1)
+# External MCLK
 
 > Русская версия: [EXTERNAL-MCLK.ru.md](EXTERNAL-MCLK.ru.md)
 
-PureCore v2.1 uses a single unified DTB containing both clock trees:
+PureCore uses a single unified DTB containing both clock trees:
 
 - **Internal PLL** (default): RV1106 GPLL generates the audio MCLK.
 - **External MCLK**: 45.1584 MHz / 49.152 MHz oscillators feed the I2S MCLK input.
@@ -100,7 +100,7 @@ is unavailable.
 ## Status
 
 - The unified DTB, driver patch, jumper input and PLL regression test are in
-  the main development tree (`master`, v2.1).
+  the main development tree (`master`).
 - PLL sound quality is highly regarded by experts; external MCLK remains an
   optional upgrade path.
 - PLL mode was verified on the PureCore test board (48 kHz PCM and DSD512,

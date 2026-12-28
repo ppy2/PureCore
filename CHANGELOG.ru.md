@@ -2,7 +2,7 @@
 
 > English version: [CHANGELOG.md](CHANGELOG.md)
 
-## Unreleased — 8-канальный PCM (7.1)
+## 2.2.0 — 2026-12-28
 
 ### Прошивка
 
