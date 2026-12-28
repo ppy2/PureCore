@@ -89,7 +89,7 @@
  
  err_free_descs:
 --- a/drivers/usb/gadget/composite.c	2026-12-28 15:17:06.407016671 +0300
-+++ b/drivers/usb/gadget/composite.c	2026-12-28 18:18:45.157825340 +0300
++++ b/drivers/usb/gadget/composite.c	2026-12-28 18:39:52.948674340 +0300
 @@ -21,6 +21,38 @@
  
  #include "u_os_desc.h"
@@ -179,7 +179,7 @@
  					cdev->desc.bcdUSB = cpu_to_le16(0x0201);
  				else
  					cdev->desc.bcdUSB = cpu_to_le16(0x0200);
-@@ -1844,10 +1894,13 @@
+@@ -1844,7 +1894,7 @@
  			break;
  		case USB_DT_BOS:
  			if (gadget_is_superspeed(gadget) ||
@@ -188,13 +188,7 @@
  				value = bos_desc(cdev);
  				value = min(w_length, (u16) value);
  			}
-+			pr_info("PURECORE OSDESC: BOS req wLen=%u total=%d speed=%d lpm=%d os=%d\n",
-+				w_length, value, gadget->speed, gadget->lpm_capable,
-+				cdev->use_os_string);
- 			break;
- 		case USB_DT_OTG:
- 			if (gadget_is_otg(gadget)) {
-@@ -2018,9 +2071,20 @@
+@@ -2018,6 +2068,14 @@
  		/*
  		 * OS descriptors handling
  		 */
@@ -204,14 +198,8 @@
 +		    w_index == 0x07 && w_value == 0x0000) {
 +			value = min_t(u16, w_length, sizeof(msos20_desc_set));
 +			memcpy(req->buf, msos20_desc_set, value);
-+			pr_info("PURECORE OSDESC: OS2 set req wLen=%u\n", w_length);
 +			goto check_value;
 +		}
  		if (cdev->use_os_string && cdev->os_desc_config &&
  		    (ctrl->bRequestType & USB_TYPE_VENDOR) &&
  		    ctrl->bRequest == cdev->b_vendor_code) {
-+			pr_info("PURECORE OSDESC: OS1 req type=0x%02x val=0x%04x idx=0x%04x\n",
-+				ctrl->bRequestType, w_value, w_index);
- 			struct usb_configuration	*os_desc_cfg;
- 			u8				*buf;
- 			int				interface;
