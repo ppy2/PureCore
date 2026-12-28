@@ -1,8 +1,8 @@
-# PureCore 2.2 — USB Hi-Resolution Audio Interface
+# PureCore 2.3 — USB Hi-Resolution Audio Interface
 
 > Русская версия: [README.ru.md](README.ru.md)
 
-**Version:** 2.2.0
+**Version:** 2.3.0
 
 PureCore turns a small, inexpensive Luckfox Pico Pro/Max (RV1106G2/G3) Linux
 board into a high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to
@@ -23,12 +23,13 @@ open-source Buildroot scripts and standard USB audio classes.
   in-box WinUSB; no kernel-mode driver, no signing, no `testsigning`.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
-- **8-channel PCM (7.1)** — 2/4/6/8 output channels up to 384 kHz via
-  UAC2/WASAPI (Windows 7.1 Speakers, standard 0x63F speaker mask, with
-  Microsoft OS 2.0 jack/channel-mapping descriptors) and via ASIO/WinUSB;
-  stereo keeps 44.1–768 kHz, DSD stays stereo. Verified on hardware with a
-  sequential 7.1 channel test: channels 0–7 (FL, FR, FC, LFE, BL, BR, SL, SR)
-  arrive in order on the I2S 8-channel PCM path.
+- **Stereo and 8-channel PCM (7.1)** — UAC2/WASAPI exposes 8-channel PCM with
+  the standard 7.1 mask `0x63F` (Microsoft OS 2.0 jack/channel-mapping
+  descriptors, up to 384 kHz) plus a stereo PCM alternate setting
+  (44.1–768 kHz; used by Roon/Qobuz WASAPI and Linux hosts). ASIO/WinUSB
+  supports 2/4/6/8 output channels up to 384 kHz; DSD stays stereo. Verified
+  on hardware: stereo 44.1/384 and 8-channel 44.1/384 play through UAC2, and a
+  sequential 7.1 test arrives in order (FL, FR, FC, LFE, BL, BR, SL, SR).
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
@@ -43,9 +44,9 @@ open-source Buildroot scripts and standard USB audio classes.
   their own licenses; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)).
 
 **Good to know:** native DSD on Windows requires PureCore ASIO; WASAPI is
-PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. Multichannel
-PCM (2/4/6/8 channels, up to 384 kHz above stereo) is available through
-UAC2/WASAPI (7.1) and through ASIO; DSD remains stereo. No multichannel DAC
+PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. UAC2/WASAPI
+offers stereo (up to 768 kHz) and 8-channel 7.1 PCM (up to 384 kHz); ASIO
+supports 2/4/6/8 channels up to 384 kHz. DSD remains stereo. No multichannel DAC
 is required for the bridge itself — it outputs 8-channel PCM over four I2S
 DATA lanes (two channels per lane) up to 384 kHz.
 
@@ -80,7 +81,7 @@ status. USB connection, I2S/DSD DAC.
 [`docs/BUILD.md`](docs/BUILD.md).
 
 **Windows driver and installer:** `./build_win.sh` builds `PureCoreASIO.dll`
-(x64/x86) and `PureCoreASIO-Setup-2.2.0.exe` (see [`win/README.md`](win/README.md)).
+(x64/x86) and `PureCoreASIO-Setup-2.3.0.exe` (see [`win/README.md`](win/README.md)).
 
 After flashing the default access is:
 

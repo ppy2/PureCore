@@ -2,7 +2,7 @@
 
 > English version: [README.md](README.md)
 
-`PureCoreASIO.iss` собирает установщик Inno Setup `PureCoreASIO-Setup-2.2.0.exe`.
+`PureCoreASIO.iss` собирает установщик Inno Setup `PureCoreASIO-Setup-2.3.0.exe`.
 Он устанавливает user-mode WinUSB ASIO-драйвер:
 
 - `PureCoreASIO.dll` (x64) и `PureCoreASIO32.dll` (x86) в
@@ -30,5 +30,5 @@ iscc PureCoreASIO.iss
 ./build_installer.sh
 ```
 
-Результат — `win/dist/PureCoreASIO-Setup-2.2.0.exe` (исходники берутся из
+Результат — `win/dist/PureCoreASIO-Setup-2.3.0.exe` (исходники берутся из
 `win/build/`; сначала выполните `make -C win/asio all`).

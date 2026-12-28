@@ -2,6 +2,36 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
+## 2.3.0 — 2026-12-28
+
+### Firmware
+
+- **UAC2 stereo PCM alternate setting (Alt 3):** in addition to the 8-channel
+  7.1 PCM Alt 1 and DSD Alt 2, Function A now exposes a 2-channel 32-bit PCM
+  alternate setting (44.1–768 kHz). Stereo WASAPI clients such as Roon and
+  Qobuz select it; 7.1/multichannel content still uses Alt 1.
+- **High-bandwidth isochronous OUT fix:** UAC2 capture requests are now sized
+  from `usb_endpoint_maxp() × usb_endpoint_maxp_mult()` (3072 bytes for the
+  HS endpoint) instead of the base 1024 bytes. This fixes 8-channel 352.8/384
+  kHz, where 1536-byte packets were truncated and playback stalled with
+  repeated underruns. Verified: continuous 8ch/384 kHz UAC2 playback runs at
+  ~384k frames/s with stable playback delay and no XRUNs.
+- **I2S stop deadlock fix:** removed `cancel_delayed_work_sync()` and
+  `mutex_lock()` from the ALSA `TRIGGER STOP` callback, which deadlocked with
+  44.1↔384 switching. The stop path still asserts mute and clears the DMA
+  ring via `rockchip_i2s_tdm_apply_mute(true)` so DACs without a mute input
+  go silent. Verified on hardware: 44.1↔384 switching in both directions and
+  local 8ch/384 `snd_pcm_drop` pass without hanging.
+- **Windows endpoint revision:** `bcdDevice=0x0323`, serial `PC0323` (MS OS
+  2.0 `T2_NrJacks=1`, `T2_J1_ChannelMapping=0x63F`).
+- Verified on hardware: Roon WASAPI stereo 44.1 and 384 kHz; 8-channel PCM
+  384 kHz through UAC2; continuous 384 kHz stability run.
+
+### Windows ASIO
+
+- No protocol changes; `PureCoreASIO.dll` and `PureCoreASIO-Setup-2.3.0.exe`
+  are rebuilt with the 2.3.0 version resource.
+
 ## 2.2.0 — 2026-12-28
 
 ### Firmware

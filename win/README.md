@@ -59,7 +59,7 @@ Log: `%APPDATA%\PureCore\PureCoreAsio.log`.
 
 ## Install for an ASIO host (Roon, foobar2000, REAPER, ...)
 
-Use the Inno Setup installer `win/dist/PureCoreASIO-Setup-2.2.0.exe`
+Use the Inno Setup installer `win/dist/PureCoreASIO-Setup-2.3.0.exe`
 (built from `win/install/PureCoreASIO.iss`, see `win/install/README.md`).
 It installs both DLLs to `C:\Program Files\PureCore ASIO`, registers the
 COM in-proc servers (x64 and x86) and `HKLM\SOFTWARE\ASIO\PureCore ASIO`,

@@ -58,7 +58,7 @@ sh win/install/build_installer.sh
 
 ## Установка для ASIO-хоста (Roon, foobar2000, REAPER, ...)
 
-Используйте установщик Inno Setup `win/dist/PureCoreASIO-Setup-2.2.0.exe`
+Используйте установщик Inno Setup `win/dist/PureCoreASIO-Setup-2.3.0.exe`
 (собирается из `win/install/PureCoreASIO.iss`, см. `win/install/README.md`).
 Он устанавливает обе DLL в `C:\Program Files\PureCore ASIO`, регистрирует
 COM in-proc серверы (x64 и x86) и `HKLM\SOFTWARE\ASIO\PureCore ASIO`, а
