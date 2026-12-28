@@ -42,7 +42,7 @@ start() {
     # Device Descriptor
     echo 0x1209 > $GADGET/idVendor
     echo 0x2468 > $GADGET/idProduct
-    echo 0x0320 > $GADGET/bcdDevice
+    echo 0x0321 > $GADGET/bcdDevice
     echo 0x0200 > $GADGET/bcdUSB
     echo 0x00 > $GADGET/bDeviceClass
     echo 0x00 > $GADGET/bDeviceSubClass
@@ -53,7 +53,7 @@ start() {
     mkdir -p $GADGET/strings/0x409
     echo "PureCore" > $GADGET/strings/0x409/manufacturer
     echo "PureCore USB Hi-Resolution Audio" > $GADGET/strings/0x409/product
-    echo "PC0320" > $GADGET/strings/0x409/serialnumber
+    echo "PC0321" > $GADGET/strings/0x409/serialnumber
 
     # UAC2 Function
     mkdir -p $FUNC
