@@ -2,20 +2,23 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
-## Unreleased — multichannel PCM (pending hardware validation)
+## Unreleased — 8-channel PCM (7.1)
 
 ### Firmware
 
 - **8-channel PCM (UAC2/WASAPI and ASIO/WinUSB):** Function A UAC2 PCM alt1
-  advertises 8 channels with the standard 7.1 speaker mask `0x63F` (1599)
-  and `bcdDevice=0x0322`/serial `PC0322` for a fresh Windows endpoint;
-  alt2 DSD remains stereo. Function B accepts 2/4/6/8 channels through the
-  vendor request `SET_CHANNELS` (0x14). Multichannel PCM is limited to
-  384 kHz (4 parallel I2S data lanes, BCLK=64fs=24.576 MHz at 384 kHz);
-  stereo keeps 44.1–768 kHz. `uac2_router` opens the selected channel count
-  and scales the I2S playback reserve by frame size. Verified on hardware:
-  Windows WASAPI/Roon 2.0→7.1 streams 8ch 44.1 kHz through UAC2 card1 to I2S
-  card0 (`RUNNING`, S32_LE). DSD64–512 remains stereo on both paths.
+  advertises 8 channels with the standard 7.1 speaker mask `0x63F` (1599),
+  Microsoft OS 2.0 jack/channel-mapping descriptors (`T2_NrJacks`,
+  `T2_J1_ChannelMapping`), and `bcdDevice=0x0322`/serial `PC0322` for a fresh
+  Windows endpoint; alt2 DSD remains stereo. Function B accepts 2/4/6/8
+  channels through the vendor request `SET_CHANNELS` (0x14). Multichannel PCM
+  is limited to 384 kHz (4 parallel I2S data lanes, BCLK=64fs=24.576 MHz at
+  384 kHz); stereo keeps 44.1–768 kHz. `uac2_router` opens the selected
+  channel count and scales the I2S playback reserve by frame size. Verified
+  on hardware: Windows WASAPI/Roon 2.0→7.1 streams 8ch 44.1 kHz through UAC2
+  card1 to I2S card0 (`RUNNING`, S32_LE), and a sequential Windows 7.1
+  channel test arrives in order on the I2S path as channels 0–7
+  (FL, FR, FC, LFE, BL, BR, SL, SR). DSD64–512 remains stereo on both paths.
 
 ### Windows ASIO
 

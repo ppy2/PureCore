@@ -48,7 +48,9 @@ kernel does not reserve it.
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
   project. PCM alt1 exposes 8 channels with the standard 7.1 speaker mask
   `0x63F` (up to 384 kHz above stereo; stereo keeps 44.1–768 kHz); alt2 DSD
-  remains stereo. Handled by stock `usbaudio2.sys` (WASAPI) and Linux
+  remains stereo. Microsoft OS 2.0 jack descriptors (`T2_NrJacks`,
+  `T2_J1_ChannelMapping`) provide the 7.1 channel mapping to Windows
+  `usbaudio2.sys`. Handled by stock `usbaudio2.sys` (WASAPI) and Linux
   `snd-usb-audio`, with no custom driver required.
 - **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
   streaming; bulk OUT (audio) + bulk IN (status). Supports stereo DSD and
@@ -75,7 +77,9 @@ kernel does not reserve it.
 - **Automatic routing**: `uac2_router` listens to `u_audio` uevents
   (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function.
   Both function A (UAC2 alt1 PCM) and function B (vendor raw) expose 2/4/6/8
-  channels with the router opening the active sysfs `channels` value and
+  channels; a Windows 7.1 sequential channel test was verified to arrive in
+  order as channels 0–7 (FL, FR, FC, LFE, BL, BR, SL, SR) on the I2S path.
+  The router opens the active sysfs `channels` value and
   capping the I2S playback ring by bytes per frame; DSD alt2 and the vendor
   DSD path remain stereo. The vendor raw (ASIO) stream has priority over UAC2/WASAPI: while a Raw
   stream is active, a short UAC2 system-sound session is ignored and does not

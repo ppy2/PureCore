@@ -72,15 +72,18 @@ Router for transferring audio from USB UAC2 Gadget to I2S, using the new sysfs i
 
 ## I2S Format
 
-Router **always** uses **32-bit** format for I2S, regardless of UAC2 format:
+Router **always** uses **32-bit** samples for I2S, regardless of UAC2 format.
+The channel count is dynamic: **2/4/6/8 channels** for PCM (8-channel 7.1 is
+supported up to 384 kHz on four I2S DATA lanes, two channels per lane), while
+DSD remains stereo:
 
 ```c
-#define I2S_FORMAT SND_PCM_FORMAT_S32_LE  /* Always 32-bit */
-#define I2S_CHANNELS 2                     /* Always stereo */
+#define I2S_FORMAT SND_PCM_FORMAT_S32_LE  /* Always 32-bit samples */
+/* channels: 2, 4, 6 or 8 (PCM); DSD is always stereo */
 ```
 
-This corresponds to the operation of the original hardware PureCore and provides:
-- Compatibility with any DAC
+This provides:
+- Compatibility with stereo and multichannel (7.1) DACs
 - No quality loss
 - Simple implementation
 

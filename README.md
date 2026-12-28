@@ -23,9 +23,12 @@ open-source Buildroot scripts and standard USB audio classes.
   in-box WinUSB; no kernel-mode driver, no signing, no `testsigning`.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
-- **8-channel PCM** — 2/4/6/8 output channels up to 384 kHz via UAC2/WASAPI
-  (7.1 Speakers with standard 0x63F speaker mask) and via ASIO/WinUSB;
-  stereo keeps 44.1–768 kHz, DSD stays stereo.
+- **8-channel PCM (7.1)** — 2/4/6/8 output channels up to 384 kHz via
+  UAC2/WASAPI (Windows 7.1 Speakers, standard 0x63F speaker mask, with
+  Microsoft OS 2.0 jack/channel-mapping descriptors) and via ASIO/WinUSB;
+  stereo keeps 44.1–768 kHz, DSD stays stereo. Verified on hardware with a
+  sequential 7.1 channel test: channels 0–7 (FL, FR, FC, LFE, BL, BR, SL, SR)
+  arrive in order on the I2S 8-channel PCM path.
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
@@ -42,7 +45,9 @@ open-source Buildroot scripts and standard USB audio classes.
 **Good to know:** native DSD on Windows requires PureCore ASIO; WASAPI is
 PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. Multichannel
 PCM (2/4/6/8 channels, up to 384 kHz above stereo) is available through
-UAC2/WASAPI (7.1) and through ASIO; DSD remains stereo.
+UAC2/WASAPI (7.1) and through ASIO; DSD remains stereo. No multichannel DAC
+is required for the bridge itself — it outputs 8-channel PCM over four I2S
+DATA lanes (two channels per lane) up to 384 kHz.
 
 ## How it works
 
