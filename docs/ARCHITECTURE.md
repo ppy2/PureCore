@@ -30,12 +30,13 @@ PureCore runs on both RV1106 variants used by LuckFox Pico Pro and Pico Max:
 The boards share the same form factor, pinout and 256 MB SPI NAND, so one
 firmware image serves both. The DTS uses `compatible = "rockchip,rv1106"` and
 has no fixed memory node: the RAM size is passed by U-Boot, and the single DDR
-init blob (`rv1106_ddr_924MHz_v1.15.bin`) covers both capacities. On Pico Max
-with the full UBIFS build, `MemTotal` is 229,588 kB (of 256 MB) and about 12 MB
-is used at idle; the audio path adds bounded ALSA rings, `coherent_pool=2M` and
-1024 kB prealloc (estimated peak below 25 MB), so the 128 MB G2 has a wide
-margin. Hardware validation: DSD512 playback has been confirmed on both Pico
-Max (G3) and Pico Pro (G2).
+init blob (`rv1106_ddr_924MHz_v1.15.bin`) covers both capacities. With the full
+UBIFS build, `MemTotal` is 229,588 kB on Pico Max (of 256 MB; about 12 MB used
+at idle) and 99,636 kB on Pico Pro (of 128 MB). During DSD512 playback on Pico
+Pro (`DSD_U32_LE` 705600 on card0 with the Raw capture card RUNNING) about
+19 MB is in use and ~78 MB remains `MemAvailable`, with no XRUN. Hardware
+validation: DSD512 playback has been confirmed on both Pico Max (G3) and Pico
+Pro (G2).
 
 The full build reserves 24 MB for the Rockchip DMA-BUF heap
 (`rk_dma_heap_cma=24M`, used by camera/ISP/display/NPU/RGA, none of which
