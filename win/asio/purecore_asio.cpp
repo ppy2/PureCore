@@ -175,9 +175,15 @@ ASIOError PureCoreAsio::getBufferSize(ASIOInt32 *minSize, ASIOInt32 *maxSize, AS
         pref = std::clamp(pref, 1024L, 65536L);
     } else {
         pref = (pref + 7) & ~7L;
-        pref = std::clamp(pref, 256L, (long)*maxSize);
+        pref = std::clamp(pref, 256L, 2048L);
     }
     *preferredSize = pref;
+    log("getBufferSize: rate=" + std::to_string((long long)std::llround(rate)) +
+        " dsd=" + (dsd ? "1" : "0") +
+        " min=" + std::to_string(*minSize) +
+        " max=" + std::to_string(*maxSize) +
+        " preferred=" + std::to_string(pref) +
+        " gran=" + std::to_string(*granularity));
     return ASE_OK;
 }
 
@@ -207,6 +213,8 @@ ASIOError PureCoreAsio::setSampleRate(ASIOSampleRate sampleRate)
     }
     sampleRate_ = sampleRate;
     ioFormat_ = isDsdRate(sampleRate) ? kASIODSDFormat : kASIOPCMFormat;
+    log("setSampleRate: rate=" + std::to_string((long long)std::llround(sampleRate)) +
+        " mode=" + (isDsdRate(sampleRate) ? "DSD" : "PCM"));
     publishTelemetry();
     return ASE_OK;
 }
@@ -277,6 +285,9 @@ ASIOError PureCoreAsio::getChannelInfo(ASIOChannelInfo *info)
 ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numChannels, ASIOInt32 bufferSize,
                                       ASIOCallbacks *callbacks)
 {
+    log("createBuffers: request channels=" + std::to_string(numChannels) +
+        " buffer=" + std::to_string(bufferSize) +
+        " rate=" + std::to_string((long long)std::llround(sampleRate_)));
     if (!bufferInfos || !callbacks || numChannels <= 0) return ASE_InvalidParameter;
     if (running_.load() || prepared_) {
         log("createBuffers while active: stopping/disposing old stream");
@@ -313,6 +324,8 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 num
     }
     const long maxSize = dsd ? 131072 : 8192;
     if (bufferSize < 64 || bufferSize > maxSize || (bufferSize % 8) != 0) {
+        setError("invalid ASIO buffer size: " + std::to_string(bufferSize) +
+                 " (range 64.." + std::to_string(maxSize) + ", granularity 8)");
         return ASE_InvalidMode;
     }
     if (dsd && (bufferSize % 32) != 0) {
