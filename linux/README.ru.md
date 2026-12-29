@@ -172,6 +172,13 @@ systemctl --user restart wireplumber pipewire pipewire-pulse
 
 `uninstall` удаляет эти файлы хоста.
 
+Эти профили относятся к PipeWire/PulseAudio (ALSA Card Profile), а не к самой
+ALSA. На голой ALSA оба PCM-устройства уже видны напрямую в `aplay -l` как
+`hw:N,0` (8ch) и `hw:N,1` (стерео); набор профилей, udev-правило и PipeWire
+drop-in просто игнорируются (и не ставятся, если `alsa-card-profile` не
+установлен). Native DSD на голой ALSA по-прежнему требует quirk
+`snd-usb-audio`, который ставит тот же скрипт.
+
 ## Формат данных и совместимость
 
 - UAC2 alt2 передаёт сырой DSD: стерео, 4 байта на канал на LRCK-фрейм,
