@@ -58,6 +58,7 @@
   2.0 `T2_NrJacks=1`, `T2_J1_ChannelMapping=0x63F`).
 - Verified on hardware: Roon WASAPI stereo 44.1 and 384 kHz; 8-channel PCM
   384 kHz through UAC2; continuous 384 kHz stability run.
+- **Release packaging fix:** full UBIFS/SquashFS builds now clean the BusyBox build directory after an Extremely Minimal build. Previously they inherited the minimal BusyBox config and lost `ifconfig`/`ip`/`ping`/`wget`, so eth0 never came up (SSH/network unavailable) in the 2.3.1 and first 2.4.0 builds.
 
 ### Windows ASIO
 
