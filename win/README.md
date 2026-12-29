@@ -14,6 +14,13 @@ user-mode driver; WASAPI through stock UAC2 needs no custom driver):
   705.6/768 kHz; native DSD stereo `ASIOSTDSDInt8LSB1` DSD64–512
   (2.8224–22.5792 MHz, 44.1 and 48 families).
 
+In addition to ASIO, stock Windows UAC2 (`usbaudio2.sys`) exposes two playback
+devices from the composite gadget: **Stereo** (2 channels, up to 705.6/768 kHz)
+and **7.1** (8 channels, up to 384 kHz). Windows has no card-profile layer like
+PipeWire/PulseAudio; selecting the required playback device is the Windows
+equivalent of the Linux profiles. Do not expect the 7.1 device to turn into
+stereo at 768 kHz — use the Stereo device for that.
+
 ## Build
 
 On Linux with MinGW-w64 (`x86_64-w64-mingw32-g++-posix`,

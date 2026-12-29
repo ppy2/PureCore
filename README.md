@@ -23,16 +23,21 @@ open-source Buildroot scripts and standard USB audio classes.
   in-box WinUSB; no kernel-mode driver, no signing, no `testsigning`.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
-- **Stereo and 8-channel PCM (7.1)** — UAC2 exposes two independent audio
-  functions: a single 8-channel PCM device with the standard 7.1 mask `0x63F`
-  (Microsoft OS 2.0 jack/channel-mapping descriptors, up to 384 kHz; used by
-  Windows/WASAPI) and a dedicated stereo PCM device (2 channels, up to
-  705.6/768 kHz; used by Linux `snd-usb-audio`). The separate stereo function
-  keeps Windows' 7.1 speaker configuration intact. ASIO/WinUSB supports
-  2/4/6/8 output channels, with stereo up to 768 kHz and multichannel up to
-  384 kHz; DSD stays stereo. Verified on hardware: 8-channel 44.1/384 through
-  UAC2, stereo 768 through the second UAC2 function, and a sequential 7.1
-  test arrives in order (FL, FR, FC, LFE, BL, BR, SL, SR).
+- **Stereo and 8-channel PCM (7.1)** — two independent UAC2 audio functions
+  inside one composite device:
+  - **7.1 (8-channel)** — standard mask `0x63F`, up to 384 kHz, Microsoft
+    OS 2.0 jack/channel-mapping descriptors for Windows;
+  - **Stereo (2-channel)** — up to 705.6/768 kHz.
+  Windows shows them as **two playback devices** (“Stereo” and “7.1”); Linux
+  exposes one ALSA card with `hw:N,0` (8ch) and `hw:N,1` (stereo), and
+  `purecore-linux-setup.sh` adds PipeWire/PulseAudio profiles for both outputs.
+  The 8-channel endpoint does not switch to stereo at high rates — select the
+  Stereo device for 705.6/768 kHz. ASIO/WinUSB supports 2/4/6/8 output
+  channels, with stereo up to 768 kHz and multichannel up to 384 kHz; DSD
+  stays stereo. Verified on hardware: 8-channel 44.1/384 through UAC2,
+  stereo 768 through the second UAC2 function, a sequential 7.1 test arrives
+  in order (FL, FR, FC, LFE, BL, BR, SL, SR), and Windows enumerates both
+  Stereo and 7.1 playback devices.
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
   WASAPI do not interrupt an active ASIO stream.
@@ -47,11 +52,15 @@ open-source Buildroot scripts and standard USB audio classes.
   their own licenses; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)).
 
 **Good to know:** native DSD on Windows requires PureCore ASIO; WASAPI is
-PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. UAC2/WASAPI
-offers stereo (up to 768 kHz) and 8-channel 7.1 PCM (up to 384 kHz); ASIO
-supports 2/4/6/8 channels up to 384 kHz. DSD remains stereo. No multichannel DAC
-is required for the bridge itself — it outputs 8-channel PCM over four I2S
-DATA lanes (two channels per lane) up to 384 kHz.
+PCM-only. WASAPI and ASIO cannot stream to I2S simultaneously. Windows has
+no card-profile layer like PipeWire/PulseAudio: the two playback devices
+(“Stereo” and “7.1”) are the Windows equivalent of the Linux mixer profiles —
+choose the needed device (Stereo for 705.6/768 kHz, 7.1 for up to 384 kHz).
+The Linux profiles are a host-side PipeWire/PulseAudio feature; bare ALSA
+uses `hw:N,0` and `hw:N,1` directly. ASIO supports 2/4/6/8 channels up to
+384 kHz (stereo up to 768 kHz). DSD remains stereo. No multichannel DAC is
+required for the bridge itself — it outputs 8-channel PCM over four I2S DATA
+lanes (two channels per lane) up to 384 kHz.
 
 ## How it works
 
