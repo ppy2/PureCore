@@ -23,7 +23,8 @@
   стерео; `aplay -D hw:1,1` на 768 кГц идёт на плате как `uac_card3`
   `rate=768000 channels=2`, I2S MCLK 49.152 МГц, capture принадлежит
   `uac2_router`; `aplay -D hw:1,0` на 384 кГц 8ch работает; повторные
-  запуски play/stop завершаются без ошибок. Проверка Windows 7.1 — pending.
+  запуски play/stop завершаются без ошибок. Перечисление в Windows проверено:
+  видны два устройства воспроизведения — Stereo и 7.1 (отдельные UAC2-функции).
 - **Linux-установщик:** `purecore-linux-setup.sh install` теперь также
   ставит набор профилей `alsa-card-profile` и udev-правило, чтобы PipeWire
   показывал два выхода в обычном микшере (`PureCore 7.1`, `PureCore Stereo 768`

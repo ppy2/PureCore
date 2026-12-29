@@ -63,7 +63,8 @@ kernel does not reserve it.
     installs an `alsa-card-profile` profile set/udev rule so PipeWire's normal
     mixer shows both outputs. Windows keeps the clean 8-channel endpoint for 7.1 (mixing 2- and
     8-channel altsettings in one AS interface made `usbaudio2.sys` drop all
-    speaker configurations). The function is registered as `uac2s` after the
+    speaker configurations) and exposes the stereo function as a second
+    playback device; Windows shows two devices — Stereo and 7.1. The function is registered as `uac2s` after the
     vendor function so existing interface/MS OS descriptor numbers stay put.
   Both are handled by stock `usbaudio2.sys` (WASAPI) / Linux `snd-usb-audio`,
   with no custom driver required.
