@@ -34,6 +34,9 @@
   384 kHz the driver accepts all 8 host channels opened by Roon even with a
   2.0 layout but streams L/R only (channels 2–7 ignored), so stereo 705.6/768
   kHz initializes and plays; init parameters are logged to `PureCoreAsio.log`.
+- Verified on hardware: Roon ASIO 768 kHz opens and streams (`uac_card2`
+  `rate=768000 channels=2`, `uac2_router` owns capture, I2S `RUNNING`,
+  `MCLK=49.152 MHz`, no dmesg errors).
 
 ## 2.3.1 — 2026-12-29
 
