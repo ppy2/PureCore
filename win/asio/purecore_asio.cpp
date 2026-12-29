@@ -319,8 +319,14 @@ ASIOError PureCoreAsio::createBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 num
     else if (maxChannel >= 5) wire = 6;
     else if (maxChannel >= 3) wire = 4;
     if (!dsd && wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) {
-        setError("multichannel PCM is limited to 384 kHz");
-        return ASE_InvalidMode;
+        /* Some hosts (Roon) open every ASIO channel the driver advertises even
+         * for a 2.0 layout. Above 384 kHz the hardware/firmware path is
+         * stereo-only, so keep all host buffers alive but transmit L/R only. */
+        log("createBuffers: rate=" + std::to_string((long long)std::llround(sampleRate_)) +
+            " > " + std::to_string((long long)PURECORE_MULTICH_MAX_RATE) +
+            " kHz, host channels=" + std::to_string(numChannels) +
+            " -> streaming stereo L/R only (extra channels ignored)");
+        wire = 2;
     }
     const long maxSize = dsd ? 131072 : 8192;
     if (bufferSize < 64 || bufferSize > maxSize || (bufferSize % 8) != 0) {
@@ -357,8 +363,11 @@ bool PureCoreAsio::allocateBuffers(ASIOBufferInfo *bufferInfos, ASIOInt32 numCha
         if (maxChannel >= 7) wire = 8;
         else if (maxChannel >= 5) wire = 6;
         else if (maxChannel >= 3) wire = 4;
+        if (wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) {
+            log("allocateBuffers: high-rate stereo-only path, ignoring extra host channels");
+            wire = 2;
+        }
     }
-    if (!dsd && wire > 2 && sampleRate_ > PURECORE_MULTICH_MAX_RATE) return false;
 
     outputs_.clear();
     for (long i = 0; i < numChannels; ++i) {

@@ -21,12 +21,13 @@ PipeWire/PulseAudio; selecting the required playback device is the Windows
 equivalent of the Linux profiles. Do not expect the 7.1 device to turn into
 stereo at 768 kHz — use the Stereo device for that.
 
-`PureCore ASIO` reports 8 output channels; PCM above 384 kHz is supported only
-in stereo. In Roon, set **Device Setup → Channel Layout = 2.0** for
-705.6/768 kHz ASIO playback (with a 7.1 layout Roon asks the driver for 8
-channels at 768 kHz, and the driver/firmware correctly reject multichannel PCM
-above 384 kHz). Keep the 7.1 layout for multichannel ASIO up to 384 kHz, or use
-the separate UAC2 **7.1** playback device for 7.1.
+`PureCore ASIO` reports 8 output channels; PCM above 384 kHz is stereo-only.
+Some hosts (including Roon) still open all 8 ASIO channels at 705.6/768 kHz
+even with a 2.0 channel layout. The driver accepts those buffers but above
+384 kHz transmits only channels 0/1 (L/R); channels 2–7 are ignored and a
+message is written to `PureCoreAsio.log`. Multichannel PCM above 384 kHz is
+not supported: use multichannel up to 384 kHz, or the separate UAC2 **7.1**
+device for 7.1.
 
 ## Build
 

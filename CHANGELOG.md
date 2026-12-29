@@ -30,6 +30,10 @@
   combined `PureCore 7.1 + Stereo 768`), plus a PipeWire drop-in allowing
   705.6/768 kHz clock rates. The 8-channel endpoint itself does not switch to
   stereo; select the stereo output for 705.6/768 kHz.
+- **Windows ASIO driver:** PCM `preferredSize` is capped at 2048 frames; above
+  384 kHz the driver accepts all 8 host channels opened by Roon even with a
+  2.0 layout but streams L/R only (channels 2–7 ignored), so stereo 705.6/768
+  kHz initializes and plays; init parameters are logged to `PureCoreAsio.log`.
 
 ## 2.3.1 — 2026-12-29
 
