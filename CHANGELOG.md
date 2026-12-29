@@ -10,14 +10,25 @@
   705.6/768 kHz.** It has its own IAD, AudioControl interface, Input Terminal
   (`bNrChannels=2`, `bmChannelConfig=0x3`), AudioStreaming interface and
   endpoint, configured as 2-channel/32-bit PCM 44.1–768 kHz. Linux
-  `snd-usb-audio` sees a dedicated stereo card alongside the 8-channel card;
+  `snd-usb-audio` sees one USB card with two playback PCM devices:
+  `hw:N,0` (8ch, "USB Audio") and `hw:N,1` (2ch stereo, "USB Audio #1").
   Windows keeps the clean 8-channel 7.1 endpoint on the first UAC2 function.
 - Registered after the vendor raw function so existing interface numbers and
   MS OS 2.0/1.0 descriptor targets stay unchanged; first UAC2 function keeps
   8ch PCM 7.1 up to 384 kHz and stereo DSD Alt 2. Vendor/ASIO and DSD paths
   unchanged.
 - Windows endpoint revision: `bcdDevice=0x0325`, serial `PC0325`.
-- Hardware verification of both functions (Windows 7.1 endpoint and Linux stereo 705.6/768 kHz playback) is pending a board flash.
+- Verified on hardware (Linux host): one card with `hw:1,0` 8ch and `hw:1,1`
+  stereo; `aplay -D hw:1,1` at 768 kHz runs in the board as `uac_card3`
+  `rate=768000 channels=2` with I2S MCLK 49.152 MHz and `uac2_router` owning
+  the capture; `aplay -D hw:1,0` at 384 kHz 8ch still works; repeated
+  play/stop runs complete without errors. Windows 7.1 endpoint test pending.
+- **Linux host installer:** `purecore-linux-setup.sh install` now also
+  installs an `alsa-card-profile` profile set and udev rule so PipeWire shows
+  two outputs in the normal mixer (`PureCore 7.1`, `PureCore Stereo 768`, and
+  combined `PureCore 7.1 + Stereo 768`), plus a PipeWire drop-in allowing
+  705.6/768 kHz clock rates. The 8-channel endpoint itself does not switch to
+  stereo; select the stereo output for 705.6/768 kHz.
 
 ## 2.3.1 — 2026-12-29
 

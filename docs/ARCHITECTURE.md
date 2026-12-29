@@ -56,8 +56,12 @@ kernel does not reserve it.
     Windows `usbaudio2.sys`. DSD remains stereo (alt2).
   - **Stereo PCM** — a separate 2-channel/32-bit function, 44.1–705.6/768 kHz,
     own Input Terminal with `bNrChannels=2`, `bmChannelConfig=0x3`, own AS
-    interface and endpoint. Linux `snd-usb-audio` gets a dedicated stereo
-    card; Windows keeps the clean 8-channel endpoint for 7.1 (mixing 2- and
+    interface and endpoint. Linux `snd-usb-audio` exposes one card with two
+    playback PCM devices: `hw:N,0` (8-channel 7.1) and `hw:N,1` (stereo
+    2-channel, 705.6/768 kHz); the 8-channel device does not auto-switch to
+    stereo, so select the stereo device for those rates. `purecore-linux-setup.sh`
+    installs an `alsa-card-profile` profile set/udev rule so PipeWire's normal
+    mixer shows both outputs. Windows keeps the clean 8-channel endpoint for 7.1 (mixing 2- and
     8-channel altsettings in one AS interface made `usbaudio2.sys` drop all
     speaker configurations). The function is registered as `uac2s` after the
     vendor function so existing interface/MS OS descriptor numbers stay put.

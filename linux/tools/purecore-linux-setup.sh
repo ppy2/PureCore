@@ -535,6 +535,115 @@ write_state() {
 }
 
 # --------------------------------------------------------------- install ---
+# --------------------------------------------------- PipeWire / ACP profile ---
+ACP_PROFILE_DIR="/usr/share/alsa-card-profile/mixer/profile-sets"
+ACP_PROFILE_SET="$ACP_PROFILE_DIR/purecore.conf"
+ACP_UDEV_RULE="/etc/udev/rules.d/91-purecore-acp.rules"
+PW_RATES_CONF="/etc/pipewire/pipewire.conf.d/99-purecore-rates.conf"
+
+write_host_profile() {
+	if [ "$DRY_RUN" = 1 ]; then
+		log "(dry-run) would install $ACP_PROFILE_SET"
+		log "(dry-run) would install $ACP_UDEV_RULE"
+		if [ -d /etc/pipewire ] || command -v pipewire >/dev/null 2>&1; then
+			log "(dry-run) would install $PW_RATES_CONF"
+		fi
+		return 0
+	fi
+	if [ ! -d "$ACP_PROFILE_DIR" ]; then
+		log "alsa-card-profile not installed — skipping Linux mixer profile."
+		return 0
+	fi
+	new_backup_run
+	for f in "$ACP_PROFILE_SET" "$ACP_UDEV_RULE" "$PW_RATES_CONF"; do
+		if [ -f "$f" ]; then
+			backup_file "$f" >/dev/null
+		fi
+	done
+	cat >"$ACP_PROFILE_SET" <<'EOF'
+# PureCore 1209:2468: one card, two PCM devices.
+# PCM0 = 7.1 (8ch), PCM1 = stereo 768 kHz.
+[General]
+auto-profiles = no
+
+[Mapping purecore-71]
+device-strings = surround71:%f
+channel-map = front-left,front-right,rear-left,rear-right,front-center,lfe,side-left,side-right
+paths-output = analog-output analog-output-lineout analog-output-speaker analog-output-headphones analog-output-headphones-2
+description = PureCore 7.1 (8ch)
+priority = 120
+exact-channels = yes
+
+[Mapping purecore-stereo-768]
+device-strings = hw:%f,1
+channel-map = left,right
+paths-output = analog-output analog-output-lineout analog-output-speaker analog-output-headphones analog-output-headphones-2
+description = PureCore Stereo 768 (2ch)
+priority = 110
+exact-channels = yes
+
+[Profile output:purecore-71+stereo-768]
+description = PureCore 7.1 + Stereo 768
+output-mappings = purecore-71 purecore-stereo-768
+priority = 120
+
+[Profile output:purecore-stereo-768]
+description = PureCore Stereo 768
+output-mappings = purecore-stereo-768
+priority = 110
+
+[Profile output:purecore-71]
+description = PureCore 7.1
+output-mappings = purecore-71
+priority = 100
+EOF
+	mkdir -p "$(dirname "$ACP_UDEV_RULE")"
+	cat >"$ACP_UDEV_RULE" <<'EOF'
+# PureCore USB Hi-Resolution Audio (1209:2468): custom ACP profile set
+# exposing both ALSA PCM devices (7.1 8ch and stereo 768 kHz).
+SUBSYSTEM=="sound", KERNEL=="card*", ENV{ID_VENDOR_ID}=="1209", ENV{ID_MODEL_ID}=="2468", ENV{ACP_PROFILE_SET}="purecore.conf"
+EOF
+	if [ -d /etc/pipewire ] || command -v pipewire >/dev/null 2>&1; then
+		mkdir -p "$(dirname "$PW_RATES_CONF")"
+		cat >"$PW_RATES_CONF" <<'EOF'
+context.properties = {
+    default.clock.allowed-rates = [ 44100 48000 88200 96000 176400 192000 352800 384000 705600 768000 ]
+}
+EOF
+		log "Installed $PW_RATES_CONF"
+	else
+		log "PipeWire not found — skipping $PW_RATES_CONF"
+	fi
+	log "Installed $ACP_PROFILE_SET"
+	log "Installed $ACP_UDEV_RULE"
+	if command -v udevadm >/dev/null 2>&1; then
+		udevadm control --reload-rules 2>/dev/null || true
+		udevadm trigger --action=change --subsystem-match=sound 2>/dev/null || true
+	fi
+	log "Restart PipeWire/WirePlumber or re-login to apply the card profile:"
+	log "  systemctl --user restart wireplumber pipewire pipewire-pulse"
+}
+
+remove_host_profile() {
+	removed=0
+	for f in "$ACP_PROFILE_SET" "$ACP_UDEV_RULE" "$PW_RATES_CONF"; do
+		if [ -f "$f" ]; then
+			new_backup_run
+			backup_file "$f" >/dev/null
+			rm -f "$f"
+			log "Removed $f"
+			removed=1
+		fi
+	done
+	if [ "$removed" = 1 ]; then
+		if command -v udevadm >/dev/null 2>&1; then
+			udevadm control --reload-rules 2>/dev/null || true
+			udevadm trigger --action=change --subsystem-match=sound 2>/dev/null || true
+		fi
+		log "Restart PipeWire/WirePlumber or re-login to restore the default card profile."
+	fi
+}
+
 install_module_mode() {
 	if [ "$DRY_RUN" = 1 ]; then
 		log "(dry-run) snd-usb-audio is built as a module."
@@ -681,14 +790,15 @@ cmd_install() {
 		if [ "$DRY_RUN" = 1 ]; then
 			log "(dry-run) would install $CONF; module reload skipped."
 			log "If the driver is built in, a cmdline change is required (see README)."
-			return 0
+		else
+			log "Installing $CONF; if the driver is built in, a cmdline change is required (see README)."
+			write_modprobe_conf
+			reload_module
+			run_check
 		fi
-		log "Installing $CONF; if the driver is built in, a cmdline change is required (see README)."
-		write_modprobe_conf
-		reload_module
-		run_check
 		;;
 	esac
+	write_host_profile
 }
 
 # ------------------------------------------------------------- uninstall ---
@@ -802,6 +912,7 @@ cmd_uninstall() {
 			reload_module
 		fi
 	fi
+	remove_host_profile
 	log "Done. Reboot the system."
 }
 

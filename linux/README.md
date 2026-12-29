@@ -149,6 +149,28 @@ aplay --dump-hw-params -D hw:0,0 -f DSD_U32_BE -r 88200 -c 2 /dev/zero
 ALSA device and enable native DSD rather than DoP if the player does not
 switch the format automatically.)
 
+## Two PCM devices: 7.1 and stereo 768 (firmware 2.4.0+)
+
+The composite UAC2 device is one ALSA card with two playback PCM devices:
+
+- `hw:N,0` / `USB Audio` — 8-channel 7.1;
+- `hw:N,1` / `USB Audio #1` — stereo 2-channel, 44.1–705.6/768 kHz.
+
+The 8-channel output does not switch to stereo at high rates; select the
+stereo device for 705.6/768 kHz (`aplay -D hw:N,1 file.wav`).
+
+`purecore-linux-setup.sh install` installs a custom `alsa-card-profile`
+profile set and udev rule so PipeWire exposes both outputs in the normal
+mixer (`PureCore 7.1`, `PureCore Stereo 768`, and combined
+`PureCore 7.1 + Stereo 768`), plus a PipeWire drop-in allowing
+705.6/768 kHz clock rates. Restart the user audio session after install:
+
+```bash
+systemctl --user restart wireplumber pipewire pipewire-pulse
+```
+
+`uninstall` removes these host files.
+
 ## Data format and compatibility
 
 - UAC2 alt2 carries raw DSD: stereo, 4 bytes per channel per LRCK frame,
