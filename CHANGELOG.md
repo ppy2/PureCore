@@ -2,6 +2,23 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
+## 2.4.0 — 2026-12-29
+
+### Firmware
+
+- **Second independent UAC2 playback function (`uac2s`) for stereo up to
+  705.6/768 kHz.** It has its own IAD, AudioControl interface, Input Terminal
+  (`bNrChannels=2`, `bmChannelConfig=0x3`), AudioStreaming interface and
+  endpoint, configured as 2-channel/32-bit PCM 44.1–768 kHz. Linux
+  `snd-usb-audio` sees a dedicated stereo card alongside the 8-channel card;
+  Windows keeps the clean 8-channel 7.1 endpoint on the first UAC2 function.
+- Registered after the vendor raw function so existing interface numbers and
+  MS OS 2.0/1.0 descriptor targets stay unchanged; first UAC2 function keeps
+  8ch PCM 7.1 up to 384 kHz and stereo DSD Alt 2. Vendor/ASIO and DSD paths
+  unchanged.
+- Windows endpoint revision: `bcdDevice=0x0325`, serial `PC0325`.
+- Hardware verification of both functions (Windows 7.1 endpoint and Linux stereo 705.6/768 kHz playback) is pending a board flash.
+
 ## 2.3.1 — 2026-12-29
 
 ### Firmware

@@ -3,7 +3,7 @@
 ; no kernel-mode driver and no test signing required.
 
 #define MyAppName "PureCore ASIO Driver"
-#define MyAppVersion "2.3.1"
+#define MyAppVersion "2.4.0"
 #define MyAppPublisher "PureCore"
 #define MyAppURL "https://github.com/ppy2/PureCore"
 #define MyAppExeName "PureCoreASIO.dll"
@@ -32,7 +32,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#MyAppName}
-VersionInfoVersion=2.3.1.0
+VersionInfoVersion=2.4.0.0
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoProductName={#MyAppName}

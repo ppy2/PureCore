@@ -46,18 +46,23 @@ kernel does not reserve it.
 ## Components
 
 - **Function A (UAC2)**: existing `f_uac2` + DSD patches from the PureCore
-  project. PCM alt1 exposes 8 channels with the standard 7.1 speaker mask
-  `0x63F` (up to 384 kHz; ISOC OUT requests are sized from
-  `wMaxPacketSize × mult`, 3072 bytes for the HS endpoint, so 8ch 352.8/384
-  work); alt2 DSD remains stereo. A separate stereo PCM alternate setting is
-  intentionally not exposed: mixing 2-channel and 8-channel altsettings in
-  one AS interface prevents Windows `usbaudio2.sys` from building speaker
-  configurations (Windows 7.1 wizard disappears). Stereo content uses the
-  8-channel endpoint up to 384 kHz; 705.6/768 kHz stereo is available over
-  ASIO/WinUSB. Microsoft OS 2.0 jack descriptors (`T2_NrJacks`,
-  `T2_J1_ChannelMapping`) provide the 7.1 channel mapping to Windows
-  `usbaudio2.sys`. Handled by stock `usbaudio2.sys` (WASAPI) and Linux
-  `snd-usb-audio`, with no custom driver required.
+  project. Function A exposes two independent UAC2 audio functions with
+  separate IADs, AudioControl/Streaming interfaces, Input Terminals and
+  endpoints:
+  - **8-channel PCM 7.1** — standard mask `0x63F`, up to 384 kHz; ISOC OUT
+    requests are sized from `wMaxPacketSize × mult` (3072 bytes for the HS
+    endpoint), so 8ch 352.8/384 works. Microsoft OS 2.0 jack descriptors
+    (`T2_NrJacks`, `T2_J1_ChannelMapping`) provide the 7.1 channel mapping to
+    Windows `usbaudio2.sys`. DSD remains stereo (alt2).
+  - **Stereo PCM** — a separate 2-channel/32-bit function, 44.1–705.6/768 kHz,
+    own Input Terminal with `bNrChannels=2`, `bmChannelConfig=0x3`, own AS
+    interface and endpoint. Linux `snd-usb-audio` gets a dedicated stereo
+    card; Windows keeps the clean 8-channel endpoint for 7.1 (mixing 2- and
+    8-channel altsettings in one AS interface made `usbaudio2.sys` drop all
+    speaker configurations). The function is registered as `uac2s` after the
+    vendor function so existing interface/MS OS descriptor numbers stay put.
+  Both are handled by stock `usbaudio2.sys` (WASAPI) / Linux `snd-usb-audio`,
+  with no custom driver required.
 - **Function B (vendor raw)**: class 0xFF interface, alt0 idle / alt1
   streaming; bulk OUT (audio) + bulk IN (status). Supports stereo DSD and
   2/4/6/8-channel 32-bit PCM up to 384 kHz for more than two channels
@@ -82,8 +87,8 @@ kernel does not reserve it.
   blocks).
 - **Automatic routing**: `uac2_router` listens to `u_audio` uevents
   (`uac_cardN`, `STREAM_STATE=ON/OFF`) and switches I2S to the active function.
-  Function A exposes 8ch (alt1) PCM; function B exposes 2/4/6/8.
-  A Windows 7.1 sequential channel test was verified to arrive in order as
+  Function A1 exposes 8ch PCM, A2 stereo PCM up to 768 kHz; function B
+  exposes 2/4/6/8. A Windows 7.1 sequential channel test was verified to arrive in order as
   channels 0–7 (FL, FR, FC, LFE, BL, BR, SL, SR) on the I2S path. The router
   opens the active sysfs `channels` value and caps the I2S playback ring by
   bytes per frame; DSD alt2 and the vendor DSD path remain stereo. On I2S stop

@@ -12,6 +12,7 @@
 
 GADGET=/sys/kernel/config/usb_gadget/purecore
 FUNC=$GADGET/functions/uac2.usb0
+FUNC2=$GADGET/functions/uac2s.usb0
 VFUNC=$GADGET/functions/vendor.usb0
 
 start() {
@@ -30,9 +31,11 @@ start() {
         rm -f $GADGET/os_desc/c.1 2>/dev/null
         rm -f $GADGET/configs/c.1/uac2.usb0 2>/dev/null
         rm -f $GADGET/configs/c.1/vendor.usb0 2>/dev/null
+        rm -f $GADGET/configs/c.1/uac2s.usb0 2>/dev/null
         rmdir $GADGET/configs/c.1 2>/dev/null
         rmdir $FUNC 2>/dev/null
         rmdir $VFUNC 2>/dev/null
+        rmdir $FUNC2 2>/dev/null
         rmdir $GADGET/strings/0x409 2>/dev/null
         rmdir $GADGET 2>/dev/null
     fi
@@ -42,7 +45,7 @@ start() {
     # Device Descriptor
     echo 0x1209 > $GADGET/idVendor
     echo 0x2468 > $GADGET/idProduct
-    echo 0x0324 > $GADGET/bcdDevice
+    echo 0x0325 > $GADGET/bcdDevice
     echo 0x0200 > $GADGET/bcdUSB
     echo 0x00 > $GADGET/bDeviceClass
     echo 0x00 > $GADGET/bDeviceSubClass
@@ -53,7 +56,7 @@ start() {
     mkdir -p $GADGET/strings/0x409
     echo "PureCore" > $GADGET/strings/0x409/manufacturer
     echo "PureCore USB Hi-Resolution Audio" > $GADGET/strings/0x409/product
-    echo "PC0324" > $GADGET/strings/0x409/serialnumber
+    echo "PC0325" > $GADGET/strings/0x409/serialnumber
 
     # UAC2 Function
     mkdir -p $FUNC
@@ -98,12 +101,37 @@ start() {
     # Vendor raw audio function (bulk OUT + status IN, alt0 idle / alt1 streaming)
     mkdir -p $VFUNC
 
-    # Configuration 1 - Composite: UAC2 + Vendor raw (Self-powered)
+    # Second UAC2 function: dedicated stereo PCM playback, 2ch, up to 705.6/768 kHz.
+    # Kept as a separate audio function (own Input Terminal / AS interface /
+    # endpoint), so Windows still sees a clean 8-channel 7.1 PCM device on the
+    # first function, while Linux snd-usb-audio gets a stereo 768 kHz PCM card.
+    # Placed after the vendor function in the config list to preserve the
+    # existing interface numbers and MS OS 2.0/1.0 descriptor targets.
+    mkdir -p $FUNC2
+    echo 0 > $FUNC2/p_chmask
+    echo 3 > $FUNC2/c_chmask
+    echo "44100,48000,88200,96000,176400,192000,352800,384000,705600,768000" > $FUNC2/c_srate
+    echo 4 > $FUNC2/c_ssize
+    echo 0 > $FUNC2/c_mute_present
+    echo 0 > $FUNC2/c_volume_present
+    echo 0 > $FUNC2/p_volume_min
+    echo 256 > $FUNC2/p_volume_max
+    echo 256 > $FUNC2/p_volume_res
+    echo "44100,48000,88200,96000,176400,192000,352800,384000,705600,768000" > $FUNC2/p_srate
+    echo 4 > $FUNC2/p_ssize
+    echo 8 > $FUNC2/req_number
+    echo 24 > $FUNC2/fb_max
+    echo 1 > $FUNC2/c_hs_bint
+    echo 1 > $FUNC2/p_hs_bint
+    echo "PureCore Stereo 768" > $FUNC2/function_name
+
+    # Configuration 1 - Composite: UAC2 7.1 + Vendor raw + UAC2 stereo 768 (Self-powered)
     mkdir -p $GADGET/configs/c.1
     echo 0xC0 > $GADGET/configs/c.1/bmAttributes
     echo 100 > $GADGET/configs/c.1/MaxPower
     ln -s $FUNC $GADGET/configs/c.1/
     ln -s $VFUNC $GADGET/configs/c.1/
+    ln -s $FUNC2 $GADGET/configs/c.1/
 
     # Microsoft OS 1.0 descriptors: auto-bind WinUSB to vendor interface only.
     # f_vendor exposes compatible ID "WINUSB" + DeviceInterfaceGUID.
