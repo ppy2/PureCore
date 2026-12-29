@@ -10,7 +10,7 @@ ext_tree/                BR2_EXTERNAL: board/luckfox, configs, package, patches
   board/luckfox/         rootfs overlay, init scripts (S98uac2, S99uac2_router)
   configs/               luckfox_pico_max_defconfig, ..._squashfs_defconfig
   package/               uac2_router, buffer_daemon
-  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, feedback target/closed loop, 48k alt2, MCLK, multichannel, stereo alt, isoc request length, I2S stop fix)
+  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, feedback target/closed loop, 48k alt2, MCLK, multichannel, isoc request length, I2S stop fix)
 drivers/                 f_vendor.c (source for the kernel patch)
 build_ubifs.sh           build SPI NAND image (UBIFS)
 build_squashfs.sh        build the squashfs variant
@@ -106,7 +106,7 @@ installer are built with one script from the repository root:
 
 The script runs `make -C win/asio all` and `win/install/build_installer.sh`,
 producing `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll`,
-`win/build/PureCoreCPL.exe` and `win/dist/PureCoreASIO-Setup-2.3.0.exe`.
+`win/build/PureCoreCPL.exe` and `win/dist/PureCoreASIO-Setup-2.3.1.exe`.
 
 Dependencies on Debian/Ubuntu:
 

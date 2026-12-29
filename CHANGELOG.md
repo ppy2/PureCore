@@ -2,6 +2,21 @@
 
 > Русская версия: [CHANGELOG.ru.md](CHANGELOG.ru.md)
 
+## 2.3.1 — 2026-12-29
+
+### Firmware
+
+- **Removed the UAC2 stereo PCM alternate setting (Alt 3).** Keeping a
+  2-channel alt alongside the 8-channel PCM alt in the same AS interface
+  prevented Windows `usbaudio2.sys` from building any speaker configuration,
+  so the 7.1 speaker setup disappeared. Function A again exposes only PCM
+  Alt 1 (8 channels, 7.1 mask `0x63F`, up to 384 kHz) and DSD Alt 2 (stereo).
+- Stereo content now uses the 8-channel UAC2 endpoint up to 384 kHz;
+  705.6/768 kHz stereo remains available over ASIO/WinUSB.
+- **Windows endpoint revision:** `bcdDevice=0x0324`, serial `PC0324`.
+- Verified on hardware: Windows 7.1 speaker configuration is available again;
+  8-channel UAC2/ASIO playback and 44.1↔384 switching work.
+
 ## 2.3.0 — 2026-12-28
 
 ### Firmware

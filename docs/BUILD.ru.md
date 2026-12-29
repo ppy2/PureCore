@@ -10,7 +10,7 @@ ext_tree/                BR2_EXTERNAL: board/luckfox, configs, package, patches
   board/luckfox/         rootfs overlay, init-скрипты (S98uac2, S99uac2_router)
   configs/               luckfox_pico_max_defconfig, ..._squashfs_defconfig
   package/               uac2_router, buffer_daemon
-  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, feedback target/closed loop, 48k alt2, MCLK, multichannel, stereo alt, длина isoc-запросов, stop-фикс I2S)
+  patches/               linux_rv1106*.patch (UAC2, f_vendor, composite OS, DSD raw, feedback, feedback target/closed loop, 48k alt2, MCLK, multichannel, длина isoc-запросов, stop-фикс I2S)
 drivers/                 f_vendor.c (исходник для патча ядра)
 build_ubifs.sh           сборка образа SPI NAND (UBIFS)
 build_squashfs.sh        сборка squashfs-варианта
@@ -108,7 +108,7 @@ Setup собираются одним скриптом из корня репо�
 
 Скрипт выполняет `make -C win/asio all` и `win/install/build_installer.sh` и
 создаёт `win/build/PureCoreASIO.dll`, `win/build/PureCoreASIO32.dll`,
-`win/build/PureCoreCPL.exe` и `win/dist/PureCoreASIO-Setup-2.3.0.exe`.
+`win/build/PureCoreCPL.exe` и `win/dist/PureCoreASIO-Setup-2.3.1.exe`.
 
 Зависимости в Debian/Ubuntu:
 

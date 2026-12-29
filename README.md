@@ -1,8 +1,8 @@
-# PureCore 2.3 — USB Hi-Resolution Audio Interface
+# PureCore 2.3.1 — USB Hi-Resolution Audio Interface
 
 > Русская версия: [README.ru.md](README.ru.md)
 
-**Version:** 2.3.0
+**Version:** 2.3.1
 
 PureCore turns a small, inexpensive Luckfox Pico Pro/Max (RV1106G2/G3) Linux
 board into a high-resolution **USB → I2S/DSD** audio bridge. It plays PCM up to
@@ -23,12 +23,12 @@ open-source Buildroot scripts and standard USB audio classes.
   in-box WinUSB; no kernel-mode driver, no signing, no `testsigning`.
 - **PCM 44.1–768 kHz** in both 44.1 and 48 kHz families; **DSD64–512** in both
   families.
-- **Stereo and 8-channel PCM (7.1)** — UAC2/WASAPI exposes 8-channel PCM with
-  the standard 7.1 mask `0x63F` (Microsoft OS 2.0 jack/channel-mapping
-  descriptors, up to 384 kHz) plus a stereo PCM alternate setting
-  (44.1–768 kHz; used by Roon/Qobuz WASAPI and Linux hosts). ASIO/WinUSB
-  supports 2/4/6/8 output channels up to 384 kHz; DSD stays stereo. Verified
-  on hardware: stereo 44.1/384 and 8-channel 44.1/384 play through UAC2, and a
+- **Stereo and 8-channel PCM (7.1)** — UAC2/WASAPI exposes a single
+  8-channel PCM setting with the standard 7.1 mask `0x63F` (Microsoft OS 2.0
+  jack/channel-mapping descriptors, up to 384 kHz; stereo content is carried
+  through the same endpoint). ASIO/WinUSB supports 2/4/6/8 output channels,
+  with stereo up to 768 kHz and multichannel up to 384 kHz; DSD stays stereo.
+  Verified on hardware: 8-channel 44.1/384 play through UAC2, and a
   sequential 7.1 test arrives in order (FL, FR, FC, LFE, BL, BR, SL, SR).
 - **Composite auto-routing** — UAC2/WASAPI and vendor/ASIO share one I2S/DSD
   output; vendor/ASIO has priority, so brief Windows system sounds routed via
@@ -81,7 +81,7 @@ status. USB connection, I2S/DSD DAC.
 [`docs/BUILD.md`](docs/BUILD.md).
 
 **Windows driver and installer:** `./build_win.sh` builds `PureCoreASIO.dll`
-(x64/x86) and `PureCoreASIO-Setup-2.3.0.exe` (see [`win/README.md`](win/README.md)).
+(x64/x86) and `PureCoreASIO-Setup-2.3.1.exe` (see [`win/README.md`](win/README.md)).
 
 After flashing the default access is:
 
