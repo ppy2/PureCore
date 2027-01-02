@@ -148,3 +148,31 @@ sudo ./purecore-alsa-install.sh --no-config  # do not write ALSA config
 sudo ./purecore-alsa-install.sh --dry-run    # show plan
 sudo ./purecore-alsa-install.sh --uninstall  # remove plugin/udev/config
 ```
+
+## Hardware-like Loopback device (snd-aloop)
+
+The installer also builds `/usr/bin/purecore-loopback-bridge` and installs a
+systemd service `purecore-loopback.service` plus `/etc/modules-load.d/purecore-loopback.conf`.
+It loads the ALSA kernel module `snd-aloop`, so the standard **Loopback** sound
+card appears as a normal hardware output in mixers and players (HQPlayer, MPD,
+PipeWire, etc.).
+
+How it works:
+- an application opens `hw:CARD=Loopback,DEV=0` (playback side of `snd-aloop`);
+- the bridge reads the paired capture side `hw:CARD=Loopback,DEV=1`, mirrors the
+  application's format/rate/channels, and forwards the stream bit-for-bit to
+  `purecore_raw` (which uses the vendor bulk interface, not UAC2 isochronous);
+- supported: PCM `S32_LE` (and `S16_LE`/`S24_LE` widened to `S32_LE`),
+  2/4/6/8 channels, 44.1–768 kHz; native DSD `DSD_U32_BE` and `DSD_U32_LE`,
+  stereo, DSD64–512 (LRCK 88.2–705.6 / 96–768 kHz), no DoP;
+- the bridge only opens the USB device while the Loopback playback is active,
+  so direct `purecore_raw` use still works when nothing is playing to Loopback.
+
+HQPlayer: choose the `Loopback` device in the ALSA Device list (or put
+`device="hw:CARD=Loopback,DEV=0"` in `~/.hqplayer/settings.xml`). HQP will see
+it as a hardware card with native DSD and can use DoP or native DSD. The bridge
+warns about `snd_hctl`/mixer only if switching via a custom PCM; for Loopback
+there is a normal hardware control interface.
+
+Disable the loopback support at install time with `--no-loopback`. The
+`--uninstall` option removes the bridge binary, service and module-load file.

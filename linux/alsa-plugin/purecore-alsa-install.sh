@@ -11,6 +11,7 @@
 # Usage:
 #   sudo ./purecore-alsa-install.sh              # build + install
 #   sudo ./purecore-alsa-install.sh --no-deps    # do not install packages
+#   sudo ./purecore-alsa-install.sh --no-loopback # skip snd-aloop bridge service
 #   ./purecore-alsa-install.sh --check           # show environment/state
 #   sudo ./purecore-alsa-install.sh --uninstall
 set -eu
@@ -20,6 +21,7 @@ MODE=install
 INSTALL_DEPS=1
 DRY_RUN=0
 NO_CONFIG=0
+INSTALL_LOOPBACK=1
 STATE_FILE=/etc/purecore-alsa.state
 DOC_DIR=/usr/share/doc/purecore-alsa
 UDEV_RULE=/etc/udev/rules.d/60-purecore-raw.rules
@@ -33,9 +35,10 @@ for arg in "$@"; do
         check|--check) MODE=check ;;
         --no-deps) INSTALL_DEPS=0 ;;
         --no-config) NO_CONFIG=1 ;;
+        --no-loopback) INSTALL_LOOPBACK=0 ;;
         --dry-run) DRY_RUN=1 ;;
         -h|--help)
-            sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -325,6 +328,20 @@ if [ "$MODE" = "check" ]; then
     else
         echo "Config:   not installed"
     fi
+    if [ -f /usr/bin/purecore-loopback-bridge ]; then
+        echo "Bridge:   /usr/bin/purecore-loopback-bridge"
+    else
+        echo "Bridge:   not installed"
+    fi
+    if [ -f /etc/modules-load.d/purecore-loopback.conf ] && grep -q '^snd-aloop$' /etc/modules-load.d/purecore-loopback.conf 2>/dev/null; then
+        echo "Loopback: snd-aloop autoload configured"
+    else
+        echo "Loopback: not configured"
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl is-active --quiet purecore-loopback.service 2>/dev/null &&
+            echo "Service:  active" || echo "Service:  inactive/not installed"
+    fi
     exit 0
 fi
 
@@ -333,8 +350,17 @@ if [ "$MODE" = "uninstall" ]; then
     echo "Uninstalling PureCore ALSA plugin ($OS_NAME, $ARCH)..."
     if [ "$DRY_RUN" -eq 1 ]; then
         echo "  would remove plugin from $plugin_dir"
-        echo "  would remove $UDEV_RULE, ALSA config, docs"
+        echo "  would remove $UDEV_RULE, ALSA config, docs, loopback bridge/service"
         exit 0
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        run_root systemctl disable --now purecore-loopback.service 2>/dev/null || true
+    fi
+    run_root rm -f /etc/systemd/system/purecore-loopback.service \
+        /usr/bin/purecore-loopback-bridge \
+        /etc/modules-load.d/purecore-loopback.conf
+    if command -v systemctl >/dev/null 2>&1; then
+        run_root systemctl daemon-reload 2>/dev/null || true
     fi
     run_root rm -f "$plugin_dir/libasound_module_pcm_purecore_raw.so"
     run_root rm -f "$UDEV_RULE"
@@ -376,17 +402,22 @@ if [ "$DRY_RUN" -eq 1 ]; then
     echo "  would build and install into $plugin_dir"
     echo "  would install udev rule $UDEV_RULE"
     echo "  would install ALSA config"
+    if [ "$INSTALL_LOOPBACK" -eq 1 ]; then
+        echo "  would install snd-aloop bridge + systemd service"
+    fi
     exit 0
 fi
 
 build_dir=$(mktemp -d)
 trap 'rm -rf "$build_dir"' EXIT
 cp "$HERE/Makefile" "$HERE/purecore_raw.h" "$HERE/pcm_purecore_raw.c" \
-   "$HERE/purecore_raw_transport.c" "$build_dir/"
+   "$HERE/purecore_raw_transport.c" "$HERE/purecore_loopback_bridge.c" "$build_dir/"
 echo "Building for $ARCH..."
 make -C "$build_dir" CC="$CC_BIN" >/dev/null
 so="$build_dir/libasound_module_pcm_purecore_raw.so"
+bridge="$build_dir/purecore-loopback-bridge"
 [ -f "$so" ] || { echo "Build failed: $so not produced" >&2; exit 1; }
+[ -f "$bridge" ] || { echo "Build failed: $bridge not produced" >&2; exit 1; }
 
 run_root install -d "$plugin_dir"
 run_root install -m 0644 "$so" "$plugin_dir/libasound_module_pcm_purecore_raw.so"
@@ -412,10 +443,35 @@ else
 fi
 
 install_config
+
+loopback_state=no
+if [ "$INSTALL_LOOPBACK" -eq 1 ]; then
+    run_root install -m 0755 "$bridge" /usr/bin/purecore-loopback-bridge
+    run_root install -d /etc/modules-load.d
+    printf 'snd-aloop\n' > "$build_dir/purecore-loopback.conf"
+    run_root install -m 0644 "$build_dir/purecore-loopback.conf" \
+        /etc/modules-load.d/purecore-loopback.conf
+    run_root install -d /etc/systemd/system
+    run_root install -m 0644 "$HERE/purecore-loopback.service" \
+        /etc/systemd/system/purecore-loopback.service
+    if command -v modprobe >/dev/null 2>&1; then
+        run_root modprobe snd-aloop 2>/dev/null || true
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        run_root systemctl daemon-reload 2>/dev/null || true
+        run_root systemctl enable --now purecore-loopback.service 2>/dev/null || true
+    fi
+    loopback_state=yes
+    echo "  installed loopback bridge: /usr/bin/purecore-loopback-bridge"
+    echo "  installed service: purecore-loopback.service (snd-aloop -> purecore_raw)"
+else
+    echo "  loopback bridge: skipped (--no-loopback)"
+fi
+
 run_root sh -c '
-    printf "PLUGIN=%s\nUDEV=%s\nCONF=%s\nCONF_MODE=%s\n" "$1" "$2" "$3" "$4" > "$5"
+    printf "PLUGIN=%s\nUDEV=%s\nCONF=%s\nCONF_MODE=%s\nLOOPBACK=%s\n" "$1" "$2" "$3" "$4" "$5" > "$6"
 ' sh "$plugin_dir/libasound_module_pcm_purecore_raw.so" "$UDEV_RULE" \
-    "$CONF_STATE" "$CONF_MODE" "$STATE_FILE"
+    "$CONF_STATE" "$CONF_MODE" "$loopback_state" "$STATE_FILE"
 
 if command -v aplay >/dev/null 2>&1 && [ "$NO_CONFIG" -eq 0 ]; then
     if aplay -L 2>/dev/null | grep -q '^purecore_raw$'; then
@@ -427,3 +483,5 @@ echo "Done. Test with:"
 echo "  aplay -D purecore_raw -f S32_LE -r 44100 -c 2 file.wav"
 echo "  aplay -D purecore_raw -f DSD_U32_BE -r 88200 -c 2 -t raw file.raw"
 echo "For MPD/squeezelite select the ALSA PCM device 'purecore_raw'."
+echo "Hardware-like loopback: audio apps can select the ALSA card 'Loopback'"
+echo "(hw:CARD=Loopback,DEV=0) and the bridge forwards it to purecore_raw."

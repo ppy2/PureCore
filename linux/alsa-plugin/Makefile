@@ -19,18 +19,22 @@ CFLAGS += -Wall -Wextra -fPIC -DPIC -pthread
 LDLIBS += $(ALSA_LIBS) $(USB_LIBS) -lm -lpthread
 
 MODULE := libasound_module_pcm_purecore_raw.so
+BRIDGE := purecore-loopback-bridge
 SRCS := pcm_purecore_raw.c purecore_raw_transport.c
 OBJS := $(SRCS:.c=.o)
 
-all: $(MODULE)
+all: $(MODULE) $(BRIDGE)
 
 $(MODULE): $(OBJS)
 	$(CC) -shared -Wl,-soname,$@ -o $@ $(OBJS) $(LDLIBS)
 
+$(BRIDGE): purecore_loopback_bridge.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(ALSA_CFLAGS) -o $@ $< $(ALSA_LIBS)
+
 %.o: %.c purecore_raw.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(ALSA_CFLAGS) $(USB_CFLAGS) -c -o $@ $<
 
-install: $(MODULE)
+install: $(MODULE) $(BRIDGE)
 	install -d $(DESTDIR)$(PLUGIN_DIR)
 	install -m 0644 $(MODULE) $(DESTDIR)$(PLUGIN_DIR)/$(MODULE)
 	install -d $(DESTDIR)$(PREFIX)/share/doc/purecore-alsa
@@ -42,8 +46,12 @@ install: $(MODULE)
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 0755 purecore-alsa-install.sh \
 		$(DESTDIR)$(PREFIX)/bin/purecore-alsa-install.sh
+	install -m 0755 $(BRIDGE) $(DESTDIR)$(PREFIX)/bin/$(BRIDGE)
+	install -d $(DESTDIR)$(PREFIX)/lib/systemd/system
+	install -m 0644 purecore-loopback.service \
+		$(DESTDIR)$(PREFIX)/lib/systemd/system/purecore-loopback.service
 
 clean:
-	rm -f $(OBJS) $(MODULE)
+	rm -f $(OBJS) $(MODULE) $(BRIDGE)
 
 .PHONY: all install clean

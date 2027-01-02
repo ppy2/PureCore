@@ -1,0 +1,14 @@
+[Unit]
+Description=PureCore Loopback -> purecore_raw bridge
+After=local-fs.target systemd-udevd.service sound.target
+Wants=sound.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/purecore-loopback-bridge
+Restart=always
+RestartSec=1
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
