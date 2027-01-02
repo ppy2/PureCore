@@ -150,19 +150,40 @@ sudo ./purecore-alsa-install.sh --dry-run    # показать план
 sudo ./purecore-alsa-install.sh --uninstall  # удалить плагин/udev/конфиг
 ```
 
+## Производительность: почему через мост (заглушку) быстрее
+
+Воспроизведение через виртуальную карту `PureCoreBridge` (snd-aloop мост) —
+**быстрее и легче, чем напрямую в kernel-UAC2-карту**, это не только
+совместимость:
+
+- прямой `hw:CARD=Audi,DEV=1` идёт через изохронный endpoint USB Audio Class 2
+  с `bInterval=1`: одна USB-транзакция каждые 125 мкс, ~8000 прерываний/с на
+  хосте и на RV1106, отсюда периодические всплески CPU;
+- мост передаёт через vendor bulk (Function B): bulk-пакеты до 4096 байт,
+  closed-loop `GET_STATUS` v2 каждые 20 мс, сотни транзакций/с, без
+  изохронного feedback;
+- итог: ниже нагрузка на хост и RV1106, ровнее график CPU, те же побитовые
+  PCM и native DSD, но добавляется задержка на кольцо loopback и буферы
+  плагина.
+
+Мост (заглушка) — штатный путь качественного воспроизведения на Linux, если
+его задержка приемлема; прямой kernel-UAC2 остаётся для совместимости и
+приложений, которые не умеют выбрать мост.
+
 ## Аппаратное Loopback-устройство (snd-aloop)
 
 Установщик также собирает `/usr/bin/purecore-loopback-bridge` и ставит
 systemd-сервис `purecore-loopback.service` и `/etc/modules-load.d/purecore-loopback.conf`.
 Загружается kernel-модуль `snd-aloop`, поэтому в микшере и плеерах появляется
-обычная аппаратная карта **Loopback** (её видят HQPlayer, MPD, PipeWire и др.).
+обычная аппаратная карта с id **PureCoreBridge** (её видят HQPlayer, MPD,
+PipeWire и др.; в HQP через LD_PRELOAD-алиас она называется **PureCore Bridge**).
 
 Как работает:
-- id карты — `PureCoreLoop` (`options snd-aloop id=PureCoreLoop`), чтобы её
+- id карты — `PureCoreBridge` (`options snd-aloop id=PureCoreBridge`), чтобы её
   было видно в плеерах/микшерах; у карты два PCM-устройства Loopback и
   **оба** (`DEV=0` и `DEV=1`) поддержаны (каждая playback-сторона спарена с
   противоположной capture-стороной);
-- приложение открывает `hw:CARD=PureCoreLoop,DEV=0` или `DEV=1`; мост
+- приложение открывает `hw:CARD=PureCoreBridge,DEV=0` или `DEV=1`; мост
   читает парную capture-сторону, повторяет
   формат/частоту/каналы приложения и передаёт поток побитово в `purecore_raw`
   (vendor bulk-интерфейс, а не изохронный UAC2);
@@ -173,10 +194,12 @@ systemd-сервис `purecore-loopback.service` и `/etc/modules-load.d/purecor
   Loopback, поэтому прямой `purecore_raw` продолжает работать, когда Loopback
   молчит.
 
-Для HQPlayer: выберите устройство `PureCoreLoop` в списке ALSA Device (оба
-пункта рабочие; `DEV=0` и `DEV=1` играют), или пропишите
-`device="hw:CARD=PureCoreLoop,DEV=0"` в `~/.hqplayer/settings.xml`. HQP увидит
-его как аппаратную карту с native DSD.
+Для HQPlayer: выберите устройство **PureCore Bridge** в списке ALSA Device
+(оба пункта рабочие; `DEV=0` и `DEV=1` играют), или пропишите
+`device="hw:CARD=PureCoreBridge,DEV=0"` в `~/.hqplayer/settings.xml`. HQP увидит
+его как аппаратную карту с native DSD. Установщик ставит LD_PRELOAD-алиас имён
+и override desktop-файла HQP, чтобы вместо kernel-имени `Loopback`
+показывалось `PureCore` / `Bridge`.
 
 Отключить loopback при установке: `--no-loopback`. `--uninstall` удаляет
 бинарник моста, сервис и файл автозагрузки модуля.

@@ -1,5 +1,5 @@
 [Unit]
-Description=PureCore Loopback -> purecore_raw bridge
+Description=PureCore Bridge (virtual output -> purecore_raw)
 After=local-fs.target systemd-udevd.service sound.target
 Wants=sound.target
 

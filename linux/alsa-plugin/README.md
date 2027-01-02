@@ -149,20 +149,40 @@ sudo ./purecore-alsa-install.sh --dry-run    # show plan
 sudo ./purecore-alsa-install.sh --uninstall  # remove plugin/udev/config
 ```
 
+## Performance: why the bridge is the preferred path
+
+Playback through the `PureCoreBridge` virtual card (the snd-aloop bridge) is
+**faster and lighter than playing directly to the kernel UAC2 card**, not just
+a compatibility workaround:
+
+- direct `hw:CARD=Audi,DEV=1` uses the USB Audio Class 2 isochronous endpoint
+  with `bInterval=1`: one USB transaction every 125 us, ~8000 interrupt events
+  per second on both the host and the RV1106, causing periodic CPU spikes;
+- the bridge forwards through the vendor bulk interface (Function B): bulk
+  transfers up to 4096 bytes, closed-loop flow control via `GET_STATUS` v2
+  every 20 ms, hundreds of transactions per second, no isochronous feedback;
+- result: lower host and RV1106 CPU load, smoother CPU graphs, same bit-exact
+  PCM and native DSD payload, but with loopback/plugin buffer latency.
+
+Use the bridge (заглушка) as the normal high-quality Linux playback path when
+its latency is acceptable; direct kernel UAC2 remains useful for compatibility
+and for applications that cannot be pointed at the bridge.
+
 ## Hardware-like Loopback device (snd-aloop)
 
 The installer also builds `/usr/bin/purecore-loopback-bridge` and installs a
 systemd service `purecore-loopback.service` plus `/etc/modules-load.d/purecore-loopback.conf`.
 It loads the ALSA kernel module `snd-aloop`, so the standard **Loopback** sound
 card appears as a normal hardware output in mixers and players (HQPlayer, MPD,
-PipeWire, etc.).
+PipeWire, etc.). The card is named `PureCoreBridge`; HQP shows `PureCore Bridge`
+via a small LD_PRELOAD name shim installed with the bridge.
 
 How it works:
-- the card id is `PureCoreLoop` (`options snd-aloop id=PureCoreLoop`), so it is
+- the card id is `PureCoreBridge` (`options snd-aloop id=PureCoreBridge`), so it is
 distinguishable in players/mixers; it has two Loopback PCM devices and **both**
   `DEV=0` and `DEV=1` are supported (the bridge pairs each playback device with
   the opposite capture device);
-- an application opens `hw:CARD=PureCoreLoop,DEV=0` or `DEV=1`; the bridge
+- an application opens `hw:CARD=PureCoreBridge,DEV=0` or `DEV=1`; the bridge
   reads the paired capture side, mirrors the
   application's format/rate/channels, and forwards the stream bit-for-bit to
   `purecore_raw` (which uses the vendor bulk interface, not UAC2 isochronous);
@@ -172,10 +192,12 @@ distinguishable in players/mixers; it has two Loopback PCM devices and **both**
 - the bridge only opens the USB device while a Loopback playback is active,
   so direct `purecore_raw` use still works when nothing is playing to Loopback.
 
-HQPlayer: choose the `PureCoreLoop` device in the ALSA Device list (either
+HQPlayer: choose the `PureCore Bridge` device in the ALSA Device list (either
 entry works; `DEV=0` and `DEV=1` both play), or put
-`device="hw:CARD=PureCoreLoop,DEV=0"` in `~/.hqplayer/settings.xml`. HQP sees
-it as a hardware card with native DSD. The bridge
+`device="hw:CARD=PureCoreBridge,DEV=0"` in `~/.hqplayer/settings.xml`. HQP sees
+it as a hardware card with native DSD. The installer also adds an LD_PRELOAD
+name shim and an HQPlayer desktop override so HQP shows `PureCore` / `Bridge`
+instead of the kernel`s fixed `Loopback` shortname. The bridge
 warns about `snd_hctl`/mixer only if switching via a custom PCM; for Loopback
 there is a normal hardware control interface.
 

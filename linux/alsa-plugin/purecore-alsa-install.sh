@@ -333,6 +333,9 @@ if [ "$MODE" = "check" ]; then
     else
         echo "Bridge:   not installed"
     fi
+    if [ -f /usr/lib/purecore/libpurecore_alsa_alias.so ]; then
+        echo "Alias:    /usr/lib/purecore/libpurecore_alsa_alias.so (HQPlayer PureCore Bridge label)"
+    fi
     if [ -f /etc/modules-load.d/purecore-loopback.conf ] && grep -q '^snd-aloop$' /etc/modules-load.d/purecore-loopback.conf 2>/dev/null; then
         echo "Loopback: snd-aloop autoload configured"
     else
@@ -362,8 +365,14 @@ if [ "$MODE" = "uninstall" ]; then
     fi
     run_root rm -f /etc/systemd/system/purecore-loopback.service \
         /usr/bin/purecore-loopback-bridge \
+        /usr/lib/purecore/libpurecore_alsa_alias.so \
         /etc/modules-load.d/purecore-loopback.conf \
         /etc/modprobe.d/purecore-loopback.conf
+    if [ -f /usr/local/share/applications/hqplayer6desktop.desktop ] &&
+       grep -q 'libpurecore_alsa_alias.so' /usr/local/share/applications/hqplayer6desktop.desktop 2>/dev/null; then
+        run_root rm -f /usr/local/share/applications/hqplayer6desktop.desktop
+    fi
+    run_root rmdir /usr/lib/purecore 2>/dev/null || true
     if command -v systemctl >/dev/null 2>&1; then
         run_root systemctl daemon-reload 2>/dev/null || true
     fi
@@ -416,13 +425,16 @@ fi
 build_dir=$(mktemp -d)
 trap 'rm -rf "$build_dir"' EXIT
 cp "$HERE/Makefile" "$HERE/purecore_raw.h" "$HERE/pcm_purecore_raw.c" \
-   "$HERE/purecore_raw_transport.c" "$HERE/purecore_loopback_bridge.c" "$build_dir/"
+   "$HERE/purecore_raw_transport.c" "$HERE/purecore_loopback_bridge.c" \
+   "$HERE/purecore_alsa_alias.c" "$build_dir/"
 echo "Building for $ARCH..."
 make -C "$build_dir" CC="$CC_BIN" >/dev/null
 so="$build_dir/libasound_module_pcm_purecore_raw.so"
 bridge="$build_dir/purecore-loopback-bridge"
+alias_so="$build_dir/libpurecore_alsa_alias.so"
 [ -f "$so" ] || { echo "Build failed: $so not produced" >&2; exit 1; }
 [ -f "$bridge" ] || { echo "Build failed: $bridge not produced" >&2; exit 1; }
+[ -f "$alias_so" ] || { echo "Build failed: $alias_so not produced" >&2; exit 1; }
 
 run_root install -d "$plugin_dir"
 run_root install -m 0644 "$so" "$plugin_dir/libasound_module_pcm_purecore_raw.so"
@@ -452,11 +464,25 @@ install_config
 loopback_state=no
 if [ "$INSTALL_LOOPBACK" -eq 1 ]; then
     run_root install -m 0755 "$bridge" /usr/bin/purecore-loopback-bridge
+    run_root install -d /usr/lib/purecore
+    run_root install -m 0755 "$alias_so" /usr/lib/purecore/libpurecore_alsa_alias.so
+    if [ -f /usr/share/applications/hqplayer6desktop.desktop ]; then
+        run_root install -d /usr/local/share/applications
+        sed 's|^Exec=.*|Exec=env LD_PRELOAD=/usr/lib/purecore/libpurecore_alsa_alias.so /usr/bin/hqplayer6desktop %U|' \
+            /usr/share/applications/hqplayer6desktop.desktop \
+            > "$build_dir/hqplayer6desktop.desktop"
+        run_root install -m 0644 "$build_dir/hqplayer6desktop.desktop" \
+            /usr/local/share/applications/hqplayer6desktop.desktop
+        if command -v update-desktop-database >/dev/null 2>&1; then
+            $SUDO update-desktop-database -q /usr/local/share/applications 2>/dev/null || true
+        fi
+        echo "  installed HQPlayer label alias: PureCore Bridge"
+    fi
     run_root install -d /etc/modules-load.d
     printf 'snd-aloop\n' > "$build_dir/purecore-loopback.conf"
     run_root install -m 0644 "$build_dir/purecore-loopback.conf" \
         /etc/modules-load.d/purecore-loopback.conf
-    printf '# PureCore loopback card id (clearer name in players)\noptions snd-aloop id=PureCoreLoop\n' \
+    printf '# PureCore loopback card id (clearer name in players)\noptions snd-aloop id=PureCoreBridge\n' \
         > "$build_dir/purecore-loopback-modprobe.conf"
     run_root install -d /etc/modprobe.d
     run_root install -m 0644 "$build_dir/purecore-loopback-modprobe.conf" \
@@ -493,5 +519,5 @@ echo "Done. Test with:"
 echo "  aplay -D purecore_raw -f S32_LE -r 44100 -c 2 file.wav"
 echo "  aplay -D purecore_raw -f DSD_U32_BE -r 88200 -c 2 -t raw file.raw"
 echo "For MPD/squeezelite select the ALSA PCM device 'purecore_raw'."
-echo "Hardware-like loopback: select the ALSA card 'PureCoreLoop' in your player"
-echo "(hw:CARD=PureCoreLoop,DEV=0 or DEV=1); both Loopback PCM devices work."
+echo "Hardware-like loopback: select the ALSA card 'PureCoreBridge' in your player"
+echo "(hw:CARD=PureCoreBridge,DEV=0 or DEV=1); both devices work; HQP label is PureCore Bridge."
