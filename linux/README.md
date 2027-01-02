@@ -25,7 +25,8 @@ so one of the two options below is required.
 userspace ALSA PCM plugin that talks to Function B (vendor bulk) directly via
 libusb, like the Windows ASIO driver. It bypasses UAC2 isochronous transfers
 (~8000 device IRQ/s) and needs no kernel patch or VID/PID quirk. Current
-status: **PCM S32_LE 2/4/6/8ch, 44.1–768 kHz**; native DSD is the next stage.
+status: **PCM S32_LE 2/4/6/8ch 44.1–768 kHz + native DSD64–512 via DSD_U32_BE/LE**
+(no DoP de-packing).
 See [alsa-plugin/README.md](alsa-plugin/README.md) and the Russian version
 [alsa-plugin/README.ru.md](alsa-plugin/README.ru.md).
 

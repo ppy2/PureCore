@@ -464,7 +464,7 @@ int pc_transport_get_status(pc_transport_t *t, struct pc_vendor_status *st,
         st->magic = 0x50555245u;
         st->version = 2;
         st->state = t->mock_streaming && now >= t->mock_active_at ? 3 : 1;
-        st->sample_rate = t->wire_rate;
+        st->sample_rate = t->format == PC_FMT_DSD ? t->wire_rate * 32 : t->wire_rate;
         st->format = t->format;
         st->frames_consumed = (uint32_t)(uint64_t)consumed;
         st->queued_frames = (uint32_t)(uint64_t)(t->mock_sent_frames - consumed);

@@ -25,8 +25,8 @@ DSD64–512** через альтсеттинг 2 (RAW_DATA) без:
 пользовательский PCM-плагин ALSA, работающий с Function B (vendor bulk)
 напрямую через libusb, как Windows ASIO-драйвер. Он обходит изохронные
 UAC2-транзакции (~8000 IRQ/с на устройстве) и не требует патча ядра или
-VID/PID quirk. Текущий статус: **PCM S32_LE 2/4/6/8 каналов, 44.1–768 кГц**;
-native DSD — следующий этап. См. [alsa-plugin/README.md](alsa-plugin/README.md)
+VID/PID quirk. Текущий статус: **PCM S32_LE 2/4/6/8 каналов 44.1–768 кГц + native
+DSD64–512 через DSD_U32_BE/LE** (без распаковки DoP). См. [alsa-plugin/README.md](alsa-plugin/README.md)
 (русская версия [alsa-plugin/README.ru.md](alsa-plugin/README.ru.md)).
 
 ## Вариант 1 (без пересборки ядра): `quirk_alias`

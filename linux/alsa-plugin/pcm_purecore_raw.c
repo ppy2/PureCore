@@ -51,6 +51,7 @@ typedef struct {
     unsigned int channels;
     unsigned int rate_index;
     unsigned int frame_bytes;
+    unsigned int wire_format; /* PC_FMT_PCM / PC_FMT_DSD */
     snd_pcm_format_t pcm_format;
     snd_pcm_uframes_t boundary;
     snd_pcm_uframes_t min_avail;
@@ -82,6 +83,15 @@ typedef struct {
     double last_status_time;
     uint32_t last_status_queued;
 } purecore_pcm_t;
+
+static int dsd_index_for_lrck(unsigned int lrck)
+{
+    for (int i = 0; i < PC_DSD_RATE_COUNT; ++i) {
+        if (pc_dsd_rates[i] / 32 == lrck)
+            return i;
+    }
+    return -1;
+}
 
 static double monotonic_seconds(void)
 {
@@ -321,6 +331,16 @@ static void *pacing_thread(void *arg)
                     snd_pcm_areas_copy_wrap(dst_areas, 0, want, src, off,
                                             io->buffer_size, p->channels,
                                             want, p->pcm_format);
+                    if (p->wire_format == PC_FMT_DSD &&
+                        p->pcm_format == SND_PCM_FORMAT_DSD_U32_LE) {
+                        /* ALSA DSD_U32_LE stores the oldest bit at the MSB of
+                         * the word, i.e. the wire (DSD_U32_BE) byte order is
+                         * the byte-swapped word.  DSD_U32_BE needs no swap. */
+                        uint32_t *w = (uint32_t *)txbuf;
+                        size_t nwords = (size_t)want * p->channels;
+                        for (size_t i = 0; i < nwords; ++i)
+                            w[i] = __builtin_bswap32(w[i]);
+                    }
                     size_t bytes = (size_t)want * p->frame_bytes;
                     size_t written = 0;
                     char e[160];
@@ -380,7 +400,7 @@ static int pc_start(snd_pcm_ioplug_t *io)
         return 0;
 
     char err[256];
-    int r = pc_transport_configure(p->transport, PC_FMT_PCM, p->rate_index,
+    int r = pc_transport_configure(p->transport, p->wire_format, p->rate_index,
                                    p->channels, err, sizeof(err));
     if (r != 0) {
         SNDERR("purecore_raw: configure failed: %s", err);
@@ -489,38 +509,60 @@ static int pc_hw_params(snd_pcm_ioplug_t *io, snd_pcm_hw_params_t *params)
 
     if (io->stream != SND_PCM_STREAM_PLAYBACK)
         return -ENOTSUP;
-    if (io->format != SND_PCM_FORMAT_S32_LE) {
-        SNDERR("purecore_raw: only S32_LE PCM is supported (got %s)",
-               snd_pcm_format_name(io->format));
-        return -EINVAL;
-    }
-    if (io->channels != 2 && io->channels != 4 &&
-        io->channels != 6 && io->channels != 8) {
-        SNDERR("purecore_raw: unsupported channel count %u", io->channels);
-        return -EINVAL;
-    }
-    int idx = -1;
-    for (int i = 0; i < PC_PCM_RATE_COUNT; ++i) {
-        if (pc_pcm_rates[i] == io->rate) {
-            idx = i;
-            break;
+    if (io->format == SND_PCM_FORMAT_S32_LE) {
+        if (io->channels != 2 && io->channels != 4 &&
+            io->channels != 6 && io->channels != 8) {
+            SNDERR("purecore_raw: unsupported channel count %u", io->channels);
+            return -EINVAL;
         }
+        int idx = -1;
+        for (int i = 0; i < PC_PCM_RATE_COUNT; ++i) {
+            if (pc_pcm_rates[i] == io->rate) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            SNDERR("purecore_raw: unsupported PCM rate %u", io->rate);
+            return -EINVAL;
+        }
+        if (io->channels > 2 && io->rate > 384000) {
+            SNDERR("purecore_raw: %u-channel PCM limited to 384000 Hz",
+                   io->channels);
+            return -EINVAL;
+        }
+        p->rate = io->rate;
+        p->channels = io->channels;
+        p->rate_index = (unsigned int)idx;
+        p->frame_bytes = io->channels * 4;
+        p->wire_format = PC_FMT_PCM;
+        p->pcm_format = io->format;
+        return 0;
     }
-    if (idx < 0) {
-        SNDERR("purecore_raw: unsupported rate %u", io->rate);
-        return -EINVAL;
+    if (io->format == SND_PCM_FORMAT_DSD_U32_BE ||
+        io->format == SND_PCM_FORMAT_DSD_U32_LE) {
+        if (io->channels != 2) {
+            SNDERR("purecore_raw: DSD supports stereo only (%u channels)",
+                   io->channels);
+            return -EINVAL;
+        }
+        int idx = dsd_index_for_lrck(io->rate);
+        if (idx < 0) {
+            SNDERR("purecore_raw: unsupported DSD LRCK rate %u "
+                   "(use 88200/96000...705600/768000)", io->rate);
+            return -EINVAL;
+        }
+        p->rate = io->rate;
+        p->channels = 2;
+        p->rate_index = (unsigned int)idx;
+        p->frame_bytes = 8;
+        p->wire_format = PC_FMT_DSD;
+        p->pcm_format = io->format;
+        return 0;
     }
-    if (io->channels > 2 && io->rate > 384000) {
-        SNDERR("purecore_raw: %u-channel PCM limited to 384000 Hz", io->channels);
-        return -EINVAL;
-    }
-
-    p->rate = io->rate;
-    p->channels = io->channels;
-    p->rate_index = (unsigned int)idx;
-    p->frame_bytes = io->channels * 4;
-    p->pcm_format = io->format;
-    return 0;
+    SNDERR("purecore_raw: unsupported format %s (need S32_LE, "
+           "DSD_U32_BE or DSD_U32_LE)", snd_pcm_format_name(io->format));
+    return -EINVAL;
 }
 
 static int pc_sw_params(snd_pcm_ioplug_t *io, snd_pcm_sw_params_t *params)
@@ -663,7 +705,11 @@ static int purecore_open(snd_pcm_t **pcmp, const char *name,
         SND_PCM_ACCESS_MMAP_INTERLEAVED,
         SND_PCM_ACCESS_RW_INTERLEAVED,
     };
-    unsigned int format_list[] = { SND_PCM_FORMAT_S32_LE };
+    unsigned int format_list[] = {
+        SND_PCM_FORMAT_S32_LE,
+        SND_PCM_FORMAT_DSD_U32_BE,
+        SND_PCM_FORMAT_DSD_U32_LE,
+    };
     unsigned int channel_list[] = { 2, 4, 6, 8 };
     unsigned int rate_list[PC_PCM_RATE_COUNT];
     for (int i = 0; i < PC_PCM_RATE_COUNT; ++i)
@@ -672,7 +718,7 @@ static int purecore_open(snd_pcm_t **pcmp, const char *name,
     if ((r = snd_pcm_ioplug_set_param_list(&p->io, SND_PCM_IOPLUG_HW_ACCESS,
                                            2, access_list)) < 0 ||
         (r = snd_pcm_ioplug_set_param_list(&p->io, SND_PCM_IOPLUG_HW_FORMAT,
-                                           1, format_list)) < 0 ||
+                                           3, format_list)) < 0 ||
         (r = snd_pcm_ioplug_set_param_list(&p->io, SND_PCM_IOPLUG_HW_CHANNELS,
                                            4, channel_list)) < 0 ||
         (r = snd_pcm_ioplug_set_param_list(&p->io, SND_PCM_IOPLUG_HW_RATE,

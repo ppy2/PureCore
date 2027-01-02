@@ -1,4 +1,4 @@
-# PureCore Linux ALSA raw bulk plugin (PCM)
+# PureCore Linux ALSA raw bulk plugin (PCM + native DSD)
 
 > Русская версия: [README.ru.md](README.ru.md)
 
@@ -14,11 +14,14 @@ the Windows ASIO path:
 - closed-loop pacing via `GET_STATUS` v2 (`frames_consumed` / `queued_frames`)
   every 20 ms, target queue 5 ms (`time_fill_ms`);
 - bit-perfect PCM `S32_LE`, 2/4/6/8 channels, 44.1–768 kHz
-  (multichannel up to 384 kHz).
-
-Current status: **PCM prototype**. Native DSD64–512 (wire format of
-Function B, `SET_FORMAT fmt=1`) is the next stage; ALSA-side DSD/DoP formats
-are not exposed yet.
+  (multichannel up to 384 kHz);
+- native DSD64–512 in both 44.1 and 48 families, stereo, via ALSA
+  `DSD_U32_BE` (preferred, matches UAC2 raw/Mem) and `DSD_U32_LE`
+  (byte-swapped to the same wire words). ALSA LRCK rates are
+  88200/96000/176400/192000/352800/384000/705600/768000. This is the same
+  native-DSD model as Windows ASIO (`ASIOSTDSDInt8LSB1` → MSB-first wire
+  bytes): no DoP de-packing is done, the player must output native DSD.
+  Function B `SET_FORMAT fmt=1` selects the DSD bitrate index.
 
 ## Build and install
 
@@ -55,6 +58,9 @@ pcm.purecore_raw {
 aplay -D purecore_raw -f S32_LE -r 44100 -c 2 file.wav
 aplay -D purecore_raw -f S32_LE -r 768000 -c 2 file.wav
 aplay -D purecore_raw -f S32_LE -r 384000 -c 8 file.wav
+# native DSD (file.raw is interleaved stereo DSD_U32_BE, 4 bytes/channel/LRCK)
+aplay -D purecore_raw -f DSD_U32_BE -r 88200 -c 2 -t raw file.raw
+aplay -D purecore_raw -f DSD_U32_BE -r 705600 -c 2 -t raw file.raw
 ```
 
 MPD/squeezelite: select the ALSA PCM device `purecore_raw`. The plugin is a
@@ -93,7 +99,7 @@ See `docs/PROTOCOL.md`. The plugin mirrors the transport in
 ## Limitations
 
 - Playback only; capture is not implemented.
-- PCM only for now; DSD (native or DoP) is planned.
+- Native DSD only (no DoP de-packing); stereo only for DSD.
 - One stream/device per process (libusb claim of interface 2); concurrent
   open fails until the first player closes it.
 - Requires permissions for `/dev/bus/usb` (udev rule).

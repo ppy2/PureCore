@@ -1,4 +1,4 @@
-# PureCore ALSA-плагин raw bulk (PCM) для Linux
+# PureCore ALSA-плагин raw bulk (PCM + native DSD) для Linux
 
 > English version: [README.md](README.md)
 
@@ -14,11 +14,14 @@ ASIO-пути на Windows:
 - закрытое управление темпом через `GET_STATUS` v2 (`frames_consumed` /
   `queued_frames`) каждые 20 мс, целевой запас очереди 5 мс (`time_fill_ms`);
 - bit-perfect PCM `S32_LE`, 2/4/6/8 каналов, 44.1–768 кГц
-  (многоканал — до 384 кГц).
-
-Текущий статус: **прототип PCM**. Native DSD64–512 (wire-формат Function B,
-`SET_FORMAT fmt=1`) — следующий этап; форматы DSD/DoP на стороне ALSA пока
-не экспонируются.
+  (многоканал — до 384 кГц);
+- native DSD64–512 в семействах 44.1 и 48, стерео, через ALSA `DSD_U32_BE`
+  (основной, совпадает с wire UAC2 raw) и `DSD_U32_LE` (байты меняются на
+  те же wire-слова). Частоты LRCK: 88200/96000/176400/192000/352800/384000/
+  705600/768000. Это та же модель native DSD, что в Windows ASIO
+  (`ASIOSTDSDInt8LSB1` → MSB-first wire-байты): DoP не распаковывается,
+  плеер должен отдавать native DSD. `SET_FORMAT fmt=1` выбирает индекс
+  битрейта DSD.
 
 ## Сборка и установка
 
@@ -54,6 +57,9 @@ pcm.purecore_raw {
 aplay -D purecore_raw -f S32_LE -r 44100 -c 2 file.wav
 aplay -D purecore_raw -f S32_LE -r 768000 -c 2 file.wav
 aplay -D purecore_raw -f S32_LE -r 384000 -c 8 file.wav
+# native DSD (file.raw — interleaved stereo DSD_U32_BE, 4 байта/канал/LRCK)
+aplay -D purecore_raw -f DSD_U32_BE -r 88200 -c 2 -t raw file.raw
+aplay -D purecore_raw -f DSD_U32_BE -r 705600 -c 2 -t raw file.raw
 ```
 
 MPD/squeezelite: выберите ALSA PCM-устройство `purecore_raw`. Плагин —
@@ -93,7 +99,7 @@ PURECORE_RAW_TRANSPORT=mock aplay -D purecore_raw -f S32_LE -r 192000 -c 2 /dev/
 ## Ограничения
 
 - Только воспроизведение; capture не реализован.
-- Пока только PCM; DSD (native или DoP) — в планах.
+- Только native DSD (без распаковки DoP); DSD — только стерео.
 - Один поток/устройство на процесс (libusb захватывает интерфейс 2);
   повторное открытие ждёт закрытия первым плеером.
 - Нужны права на `/dev/bus/usb` (udev-правило).
