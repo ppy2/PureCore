@@ -19,6 +19,16 @@ DSD64–512** через альтсеттинг 2 (RAW_DATA) без:
 устройства (или его quirk alias). В стоковых ядрах этого флага для VID:PID
 `1209:2468` нет, поэтому необходим один из двух вариантов ниже.
 
+## ALSA-плагин raw bulk (userspace, без изменений ядра)
+
+`linux/alsa-plugin/` предоставляет `pcm.purecore_raw` (тип `purecore_raw`) —
+пользовательский PCM-плагин ALSA, работающий с Function B (vendor bulk)
+напрямую через libusb, как Windows ASIO-драйвер. Он обходит изохронные
+UAC2-транзакции (~8000 IRQ/с на устройстве) и не требует патча ядра или
+VID/PID quirk. Текущий статус: **PCM S32_LE 2/4/6/8 каналов, 44.1–768 кГц**;
+native DSD — следующий этап. См. [alsa-plugin/README.md](alsa-plugin/README.md)
+(русская версия [alsa-plugin/README.ru.md](alsa-plugin/README.ru.md)).
+
 ## Вариант 1 (без пересборки ядра): `quirk_alias`
 
 `snd-usb-audio` предоставляет параметр `quirk_alias`, который подменяет USB ID

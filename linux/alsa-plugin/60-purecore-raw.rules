@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Allow the logged-in user (systemd-logind uaccess) or audio group to use the
+# PureCore vendor interface through libusb. UAC2 kernel audio cards are left
+# untouched.
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="2468", MODE="0660", GROUP="audio", TAG+="uaccess"

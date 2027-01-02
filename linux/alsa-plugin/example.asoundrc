@@ -1,0 +1,13 @@
+# Example ~/.asoundrc for the PureCore raw bulk ALSA plugin.
+# Requires libasound_module_pcm_purecore_raw.so and udev access to 1209:2468.
+
+<confdir:pcm/default.conf>
+
+pcm.purecore_raw {
+    type purecore_raw
+    time_fill_ms 5
+    hint {
+        show on
+        description "PureCore Raw USB bulk (PCM 44.1-768 kHz)"
+    }
+}

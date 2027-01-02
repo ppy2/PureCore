@@ -41,6 +41,10 @@ The following third-party components are **not** MIT and retain their licenses.
 
 - `win/asio/` (PureCore glue code, excluding `win/asio/sdk/`) is licensed
   under **GPL-3.0-or-later**. Full text: `LICENSES/GPL-3.0-or-later.txt`.
+- `linux/alsa-plugin/` (PureCore ALSA raw bulk PCM plugin, a userspace port
+  of the ASIO transport) is licensed under **GPL-3.0-or-later**. It links
+  against system `alsa-lib` (LGPL-2.1-or-later) and `libusb-1.0`
+  (LGPL-2.1-or-later).
 - `win/asio/sdk/` contains the Steinberg ASIO SDK. Its own
   `win/asio/sdk/LICENSE.txt` offers a dual choice: the proprietary Steinberg
   ASIO License or **GPLv3**. This project uses the **GPLv3 option**; the

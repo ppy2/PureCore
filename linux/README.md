@@ -19,6 +19,16 @@ alt settings, but only when `QUIRK_FLAG_DSD_RAW` is set for the device (or its
 quirk alias). Stock kernels do not have this flag for VID:PID `1209:2468`,
 so one of the two options below is required.
 
+## ALSA raw bulk plugin (userspace, no kernel changes)
+
+`linux/alsa-plugin/` provides `pcm.purecore_raw` (type `purecore_raw`), a
+userspace ALSA PCM plugin that talks to Function B (vendor bulk) directly via
+libusb, like the Windows ASIO driver. It bypasses UAC2 isochronous transfers
+(~8000 device IRQ/s) and needs no kernel patch or VID/PID quirk. Current
+status: **PCM S32_LE 2/4/6/8ch, 44.1–768 kHz**; native DSD is the next stage.
+See [alsa-plugin/README.md](alsa-plugin/README.md) and the Russian version
+[alsa-plugin/README.ru.md](alsa-plugin/README.ru.md).
+
 ## Option 1 (no kernel rebuild): `quirk_alias`
 
 `snd-usb-audio` provides the `quirk_alias` parameter, which substitutes the

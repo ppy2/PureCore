@@ -39,6 +39,10 @@
 
 - `win/asio/` (код PureCore без `win/asio/sdk/`) лицензирован по
   **GPL-3.0-or-later**. Полный текст: `LICENSES/GPL-3.0-or-later.txt`.
+- `linux/alsa-plugin/` (ALSA-плагин raw bulk PCM, userspace-порт
+  ASIO-транспорта) лицензирован по **GPL-3.0-or-later**. Он линкуется с
+  системными `alsa-lib` (LGPL-2.1-or-later) и `libusb-1.0`
+  (LGPL-2.1-or-later).
 - `win/asio/sdk/` содержит Steinberg ASIO SDK. Его собственный
   `win/asio/sdk/LICENSE.txt` предлагает выбор: проприетарная Steinberg ASIO
   License или **GPLv3**. Проект использует вариант **GPLv3**; оригинальные
