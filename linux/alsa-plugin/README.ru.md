@@ -103,3 +103,49 @@ PURECORE_RAW_TRANSPORT=mock aplay -D purecore_raw -f S32_LE -r 192000 -c 2 /dev/
 - Один поток/устройство на процесс (libusb захватывает интерфейс 2);
   повторное открытие ждёт закрытия первым плеером.
 - Нужны права на `/dev/bus/usb` (udev-правило).
+
+## Поддерживаемые Linux-системы
+
+Установщик собирает плагин нативно под текущую архитектуру:
+**x86_64, aarch64/arm64, armv7l/armv6l (Raspberry Pi 32-bit), i686, riscv64,
+ppc64le** и другие Linux-архитектуры с C-компилятором. Дистрибутив
+определяется автоматически, пакеты зависимостей ставятся через его пакетный
+менеджер:
+
+| Семейство | Определяемые ID / примеры | Пакетный менеджер / пакеты |
+|---|---|---|
+| Debian | Debian, Ubuntu, Raspberry Pi OS, Armbian, Linux Mint, Pop!_OS, Kali, Devuan | `apt-get`: `build-essential pkg-config libasound2-dev libusb-1.0-0-dev` |
+| Fedora/RHEL | Fedora, RHEL, CentOS, Rocky, AlmaLinux, Oracle Linux, Nobara | `dnf`/`yum`: `gcc make pkgconf-pkg-config alsa-lib-devel libusb1-devel` (fallback `pkgconfig`) |
+| Arch | Arch, Manjaro, EndeavourOS, Garuda | `pacman`: `base-devel pkgconf alsa-lib libusb` |
+| openSUSE | openSUSE Leap/Tumbleweed, SLES | `zypper`: `gcc make pkg-config alsa-devel libusb-1_0-devel` |
+| Alpine | Alpine, postmarketOS | `apk`: `build-base pkgconf alsa-lib-dev libusb-dev` |
+| Void Linux | Void | `xbps-install`: `base-devel pkgconf alsa-lib-devel libusb-devel` |
+| Gentoo | Gentoo, Funtoo | `emerge` |
+| Clear Linux | Clear Linux | бандлы `swupd` |
+| Buildroot/Yocto/кастом | SBC без пакетного менеджера | использует готовый toolchain/заголовки, иначе печатает список пакетов |
+
+Особенности ARM/SBC:
+- **Raspberry Pi OS 32-bit (armhf) и 64-bit (arm64)**, **Armbian**,
+  **Raspberry Pi OS Lite**, **Ubuntu Server ARM**, **Manjaro ARM**,
+  **Fedora ARM**, **Arch Linux ARM**, **Alpine на ARM** покрываются одной
+  нативной сборкой; каталог плагинов ALSA выбирается под архитектуру
+  (`/usr/lib/arm-linux-gnueabihf/alsa-lib`,
+  `/usr/lib/aarch64-linux-gnu/alsa-lib`, `/usr/lib/alsa-lib` и т.п.).
+- На минимальных образах SBC поставьте `libasound2-dev`/`libusb-1.0-0-dev`
+  аналоги (или запустите установщик — он поставит их сам).
+- Изменения ядра, device-tree и `snd-usb-audio` quirk не требуются; нужны
+  только userspace-библиотеки и udev-правило для `1209:2468`.
+- В системах без udev (некоторые Buildroot/Alpine) дайте аудио-пользователю
+  доступ к `/dev/bus/usb` вручную или запускайте плеер от root.
+- NixOS не устанавливается автоматически (неизменяемый `/nix/store`);
+  собирайте в FHS-окружении или пакетируйте через nixpkgs.
+
+Опции установщика:
+```bash
+sudo ./purecore-alsa-install.sh              # зависимости + сборка + установка
+./purecore-alsa-install.sh --check           # состояние окружения
+sudo ./purecore-alsa-install.sh --no-deps    # только готовый toolchain
+sudo ./purecore-alsa-install.sh --no-config  # не писать конфиг ALSA
+sudo ./purecore-alsa-install.sh --dry-run    # показать план
+sudo ./purecore-alsa-install.sh --uninstall  # удалить плагин/udev/конфиг
+```

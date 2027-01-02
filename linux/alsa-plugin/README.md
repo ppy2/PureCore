@@ -103,3 +103,48 @@ See `docs/PROTOCOL.md`. The plugin mirrors the transport in
 - One stream/device per process (libusb claim of interface 2); concurrent
   open fails until the first player closes it.
 - Requires permissions for `/dev/bus/usb` (udev rule).
+
+## Supported Linux systems
+
+The installer builds the plugin natively for the current architecture:
+**x86_64, aarch64/arm64, armv7l/armv6l (Raspberry Pi 32-bit), i686, riscv64,
+ppc64le** and other Linux architectures with a C toolchain. It detects the
+distribution and installs build dependencies automatically:
+
+| Distribution family | Detected IDs / examples | Package manager / packages |
+|---|---|---|
+| Debian family | Debian, Ubuntu, Raspberry Pi OS, Armbian, Linux Mint, Pop!_OS, Kali, Devuan | `apt-get`: `build-essential pkg-config libasound2-dev libusb-1.0-0-dev` |
+| Fedora/RHEL family | Fedora, RHEL, CentOS, Rocky, AlmaLinux, Oracle Linux, Nobara | `dnf`/`yum`: `gcc make pkgconf-pkg-config alsa-lib-devel libusb1-devel` (fallback `pkgconfig`) |
+| Arch family | Arch, Manjaro, EndeavourOS, Garuda | `pacman`: `base-devel pkgconf alsa-lib libusb` |
+| openSUSE family | openSUSE Leap/Tumbleweed, SLES | `zypper`: `gcc make pkg-config alsa-devel libusb-1_0-devel` |
+| Alpine family | Alpine, postmarketOS | `apk`: `build-base pkgconf alsa-lib-dev libusb-dev` |
+| Void Linux | Void | `xbps-install`: `base-devel pkgconf alsa-lib-devel libusb-devel` |
+| Gentoo | Gentoo, Funtoo | `emerge` |
+| Clear Linux | Clear Linux | `swupd` bundles |
+| Buildroot/Yocto/custom | embedded/Linux SBC without package manager | uses existing toolchain/headers, otherwise prints the package list |
+
+SBC/ARM notes:
+- **Raspberry Pi OS 32-bit (armhf) and 64-bit (arm64)**, **Armbian**,
+  **Raspberry Pi OS Lite**, **Ubuntu Server for ARM**, **Manjaro ARM**,
+  **Fedora ARM**, **Arch Linux ARM**, **Alpine on ARM** are covered by the
+  same native build; the plugin selects the architecture's ALSA plugin
+  directory (`/usr/lib/arm-linux-gnueabihf/alsa-lib`,
+  `/usr/lib/aarch64-linux-gnu/alsa-lib`, `/usr/lib/alsa-lib`, etc.).
+- On minimal SBC images install the `libasound2-dev`/`libusb-1.0-0-dev`
+  equivalents first (or run the installer normally; it installs them).
+- No kernel change, no device-tree change and no `snd-usb-audio` quirk is
+  needed; only user-space libraries and a udev rule for `1209:2468`.
+- On systems without udev (some Buildroot/Alpine setups), grant the audio
+  user access to `/dev/bus/usb` manually or run the player as root.
+- NixOS is not auto-installed (immutable `/nix/store`); build it in an FHS
+  environment or package it with nixpkgs.
+
+Installer options:
+```bash
+sudo ./purecore-alsa-install.sh              # deps + build + install
+./purecore-alsa-install.sh --check           # environment/state summary
+sudo ./purecore-alsa-install.sh --no-deps    # use existing toolchain only
+sudo ./purecore-alsa-install.sh --no-config  # do not write ALSA config
+sudo ./purecore-alsa-install.sh --dry-run    # show plan
+sudo ./purecore-alsa-install.sh --uninstall  # remove plugin/udev/config
+```
