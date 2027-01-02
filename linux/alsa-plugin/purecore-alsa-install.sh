@@ -338,6 +338,10 @@ if [ "$MODE" = "check" ]; then
     else
         echo "Loopback: not configured"
     fi
+    if [ -r /proc/asound/cards ]; then
+        lb_id=$(awk '/\]: Loopback - /{gsub(/^[ \t]+/, "", $2); print $2}' /proc/asound/cards | tr -d '[]' | head -1)
+        [ -n "$lb_id" ] && echo "Loopback: kernel card id '${lb_id}'"
+    fi
     if command -v systemctl >/dev/null 2>&1; then
         systemctl is-active --quiet purecore-loopback.service 2>/dev/null &&
             echo "Service:  active" || echo "Service:  inactive/not installed"
@@ -358,7 +362,8 @@ if [ "$MODE" = "uninstall" ]; then
     fi
     run_root rm -f /etc/systemd/system/purecore-loopback.service \
         /usr/bin/purecore-loopback-bridge \
-        /etc/modules-load.d/purecore-loopback.conf
+        /etc/modules-load.d/purecore-loopback.conf \
+        /etc/modprobe.d/purecore-loopback.conf
     if command -v systemctl >/dev/null 2>&1; then
         run_root systemctl daemon-reload 2>/dev/null || true
     fi
@@ -451,6 +456,11 @@ if [ "$INSTALL_LOOPBACK" -eq 1 ]; then
     printf 'snd-aloop\n' > "$build_dir/purecore-loopback.conf"
     run_root install -m 0644 "$build_dir/purecore-loopback.conf" \
         /etc/modules-load.d/purecore-loopback.conf
+    printf '# PureCore loopback card id (clearer name in players)\noptions snd-aloop id=PureCoreLoop\n' \
+        > "$build_dir/purecore-loopback-modprobe.conf"
+    run_root install -d /etc/modprobe.d
+    run_root install -m 0644 "$build_dir/purecore-loopback-modprobe.conf" \
+        /etc/modprobe.d/purecore-loopback.conf
     run_root install -d /etc/systemd/system
     run_root install -m 0644 "$HERE/purecore-loopback.service" \
         /etc/systemd/system/purecore-loopback.service
@@ -483,5 +493,5 @@ echo "Done. Test with:"
 echo "  aplay -D purecore_raw -f S32_LE -r 44100 -c 2 file.wav"
 echo "  aplay -D purecore_raw -f DSD_U32_BE -r 88200 -c 2 -t raw file.raw"
 echo "For MPD/squeezelite select the ALSA PCM device 'purecore_raw'."
-echo "Hardware-like loopback: audio apps can select the ALSA card 'Loopback'"
-echo "(hw:CARD=Loopback,DEV=0) and the bridge forwards it to purecore_raw."
+echo "Hardware-like loopback: select the ALSA card 'PureCoreLoop' in your player"
+echo "(hw:CARD=PureCoreLoop,DEV=0 or DEV=1); both Loopback PCM devices work."

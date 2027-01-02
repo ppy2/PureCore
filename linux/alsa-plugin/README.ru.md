@@ -158,8 +158,12 @@ systemd-сервис `purecore-loopback.service` и `/etc/modules-load.d/purecor
 обычная аппаратная карта **Loopback** (её видят HQPlayer, MPD, PipeWire и др.).
 
 Как работает:
-- приложение открывает `hw:CARD=Loopback,DEV=0` (playback-сторона `snd-aloop`);
-- мост читает парную capture-сторону `hw:CARD=Loopback,DEV=1`, повторяет
+- id карты — `PureCoreLoop` (`options snd-aloop id=PureCoreLoop`), чтобы её
+  было видно в плеерах/микшерах; у карты два PCM-устройства Loopback и
+  **оба** (`DEV=0` и `DEV=1`) поддержаны (каждая playback-сторона спарена с
+  противоположной capture-стороной);
+- приложение открывает `hw:CARD=PureCoreLoop,DEV=0` или `DEV=1`; мост
+  читает парную capture-сторону, повторяет
   формат/частоту/каналы приложения и передаёт поток побитово в `purecore_raw`
   (vendor bulk-интерфейс, а не изохронный UAC2);
 - поддерживается: PCM `S32_LE` (а `S16_LE`/`S24_LE` расширяются до `S32_LE`),
@@ -169,9 +173,10 @@ systemd-сервис `purecore-loopback.service` и `/etc/modules-load.d/purecor
   Loopback, поэтому прямой `purecore_raw` продолжает работать, когда Loopback
   молчит.
 
-Для HQPlayer: выберите устройство `Loopback` в списке ALSA Device (или
-пропишите `device="hw:CARD=Loopback,DEV=0"` в `~/.hqplayer/settings.xml`).
-HQP увидит его как аппаратную карту с native DSD.
+Для HQPlayer: выберите устройство `PureCoreLoop` в списке ALSA Device (оба
+пункта рабочие; `DEV=0` и `DEV=1` играют), или пропишите
+`device="hw:CARD=PureCoreLoop,DEV=0"` в `~/.hqplayer/settings.xml`. HQP увидит
+его как аппаратную карту с native DSD.
 
 Отключить loopback при установке: `--no-loopback`. `--uninstall` удаляет
 бинарник моста, сервис и файл автозагрузки модуля.

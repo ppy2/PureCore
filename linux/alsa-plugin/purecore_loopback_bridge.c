@@ -34,22 +34,19 @@ static double now_s(void)
 
 static int find_loopback_card(void)
 {
-    for (int i = 0; i < 32; ++i) {
-        char path[64], id[64];
-        snprintf(path, sizeof(path), "/proc/asound/card%d/id", i);
-        FILE *f = fopen(path, "r");
-        if (!f)
-            continue;
-        if (!fgets(id, sizeof(id), f)) {
-            fclose(f);
-            continue;
+    FILE *f = fopen("/proc/asound/cards", "r");
+    if (!f)
+        return -1;
+    char line[512];
+    int card = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (strstr(line, "]: Loopback - ") != NULL) {
+            card = (int)strtol(line, NULL, 10);
+            break;
         }
-        fclose(f);
-        id[strcspn(id, "\r\n")] = 0;
-        if (strcmp(id, "Loopback") == 0)
-            return i;
     }
-    return -1;
+    fclose(f);
+    return card;
 }
 
 struct play_params {
@@ -60,10 +57,10 @@ struct play_params {
     unsigned int buffer_size;
 };
 
-static int read_play_params(int card, struct play_params *p)
+static int read_play_params(int card, int dev, struct play_params *p)
 {
     char path[96];
-    snprintf(path, sizeof(path), "/proc/asound/card%d/pcm0p/sub0/hw_params", card);
+    snprintf(path, sizeof(path), "/proc/asound/card%d/pcm%dp/sub0/hw_params", card, dev);
     FILE *f = fopen(path, "r");
     if (!f)
         return 0;
@@ -100,10 +97,10 @@ static int read_play_params(int card, struct play_params *p)
     return have_fmt && have_rate && have_ch && p->rate > 0 && p->channels > 0;
 }
 
-static int read_play_running(int card)
+static int read_play_running(int card, int dev)
 {
     char path[96];
-    snprintf(path, sizeof(path), "/proc/asound/card%d/pcm0p/sub0/status", card);
+    snprintf(path, sizeof(path), "/proc/asound/card%d/pcm%dp/sub0/status", card, dev);
     FILE *f = fopen(path, "r");
     if (!f)
         return 0;
@@ -128,11 +125,12 @@ static int fmt_bytes_per_sample(snd_pcm_format_t fmt)
     return snd_pcm_format_physical_width(fmt) / 8;
 }
 
-static int setup_capture(snd_pcm_t **pcm, snd_pcm_format_t fmt,
-                         unsigned int channels, unsigned int rate,
-                         snd_pcm_uframes_t *period_out)
+static int setup_capture(snd_pcm_t **pcm, int card, int cap_dev,
+                         snd_pcm_format_t fmt, unsigned int channels,
+                         unsigned int rate, snd_pcm_uframes_t *period_out)
 {
-    char dev[] = "hw:CARD=Loopback,DEV=1";
+    char dev[64];
+    snprintf(dev, sizeof(dev), "hw:%d,%d,0", card, cap_dev);
     int r = snd_pcm_open(pcm, dev, SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK);
     if (r < 0)
         return r;
@@ -192,7 +190,7 @@ fail:
     return r;
 }
 
-static int run_stream(int card, const struct play_params *pp)
+static int run_stream(int card, int dev, const struct play_params *pp)
 {
     snd_pcm_format_t in_fmt;
     if (parse_format(pp->format, &in_fmt) < 0) {
@@ -219,7 +217,7 @@ static int run_stream(int card, const struct play_params *pp)
     unsigned int rate = pp->rate;
     snd_pcm_t *cap = NULL, *out = NULL;
     snd_pcm_uframes_t cap_period = 0;
-    int r = setup_capture(&cap, in_fmt, channels, rate, &cap_period);
+    int r = setup_capture(&cap, card, 1 - dev, in_fmt, channels, rate, &cap_period);
     if (r < 0) {
         fprintf(stderr, "purecore-loopback: capture open failed: %s\n", snd_strerror(r));
         return r;
@@ -230,8 +228,8 @@ static int run_stream(int card, const struct play_params *pp)
         snd_pcm_close(cap);
         return r;
     }
-    fprintf(stderr, "purecore-loopback: start %s/%u Hz/%u ch -> purecore_raw (%s)\n",
-            pp->format, rate, channels, snd_pcm_format_name(out_fmt));
+    fprintf(stderr, "purecore-loopback: start dev%d %s/%u Hz/%u ch -> purecore_raw (%s)\n",
+            dev, pp->format, rate, channels, snd_pcm_format_name(out_fmt));
     snd_pcm_start(cap);
 
     size_t in_frame_bytes = (size_t)fmt_bytes_per_sample(in_fmt) * channels;
@@ -255,20 +253,20 @@ static int run_stream(int card, const struct play_params *pp)
         if (t - last_proc > 0.1) {
             struct play_params cur;
             last_proc = t;
-            if (!read_play_params(card, &cur) ||
+            if (!read_play_params(card, dev, &cur) ||
                 strcmp(cur.format, pp->format) != 0 ||
                 cur.rate != rate || cur.channels != channels) {
                 result = 0;
                 break;
             }
-            if (!read_play_running(card)) {
+            if (!read_play_running(card, dev)) {
                 result = 0;
                 break;
             }
         }
         snd_pcm_sframes_t n = snd_pcm_readi(cap, ibuf, cap_period);
         if (n == -EAGAIN) {
-            if (now_s() - last_data > 0.05 && read_play_running(card)) {
+            if (now_s() - last_data > 0.05 && read_play_running(card, dev)) {
                 memset(obuf, silence, cap_period * out_frame_bytes);
                 snd_pcm_uframes_t done = 0;
                 while (done < cap_period && !g_stop) {
@@ -361,14 +359,19 @@ int main(void)
             }
             fprintf(stderr, "purecore-loopback: Loopback card %d\n", card);
         }
-        struct play_params pp;
-        if (!read_play_params(card, &pp) || !read_play_running(card)) {
-            usleep(50000);
-            continue;
+        int handled = 0;
+        for (int dev = 0; dev < 2 && !g_stop; ++dev) {
+            struct play_params pp;
+            if (read_play_params(card, dev, &pp) && read_play_running(card, dev)) {
+                handled = 1;
+                int r = run_stream(card, dev, &pp);
+                if (r != 0)
+                    usleep(200000);
+                break;
+            }
         }
-        int r = run_stream(card, &pp);
-        if (r != 0)
-            usleep(200000);
+        if (!handled)
+            usleep(20000);
     }
     fprintf(stderr, "purecore-loopback: exiting\n");
     return 0;
